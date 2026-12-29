@@ -839,3 +839,231 @@ select:disabled {
 #roster div {
   overflow-wrap: anywhere;
 }
+
+/* Match controls and score tables */
+#rooms:has(#lobby:not([hidden])) {
+  width: min(94vw, 570px);
+  padding: clamp(14px, 2.2vw, 23px);
+}
+#rooms:has(#lobby:not([hidden])) h2 {
+  font-size: 38px;
+  margin: 8px 0;
+}
+#rooms:has(#lobby:not([hidden])) label {
+  height: 40px;
+}
+#roster.squads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin: 9px 0;
+}
+#roster.squads div {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+#roster.squads span {
+  font-size: 11px;
+}
+#roster [data-team='0'] {
+  border-color: #50e1ef;
+}
+#roster [data-team='1'] {
+  border-color: #ff885d;
+}
+#voice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0;
+  font: 12px var(--mono);
+  color: #c3cdd4;
+}
+#voiceState {
+  flex: 1;
+}
+#voiceState[data-live='true'] {
+  color: #76edd5;
+}
+#voice button,
+#rooms #voice button,
+#showScores {
+  font-size: 14px;
+  padding: 0 10px;
+  height: 34px;
+  justify-content: center;
+}
+body > #voice,
+#showScores {
+  position: fixed;
+  z-index: 5;
+  background: #070f17df;
+}
+body > #voice {
+  bottom: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+body:has(#menu[hidden]) > #voice {
+  bottom: 1%;
+  pointer-events: none;
+}
+body:has(#menu[hidden]) > #voice button {
+  display: none;
+}
+body:has(#menu[hidden]) > #voice span[data-live='true']::after {
+  content: '  ·  V mute';
+}
+#showScores {
+  right: 24px;
+  top: 32%;
+  color: #fff;
+}
+#scoreboard {
+  color: white;
+}
+body > #scoreboard {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 540px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 20px;
+  background: linear-gradient(120deg, #19242bfd, #060b0ff5);
+  border-top: 3px solid var(--red);
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: 0 12px 42px #0009;
+}
+#scores table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 9px;
+  font: 13px var(--mono);
+  text-align: center;
+}
+#scores th {
+  font: 700 17px var(--ui);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#scores th:first-child,
+#scores td:first-child {
+  text-align: left;
+  width: 50%;
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}
+#scores td,
+#scores th {
+  padding: 6px 2px;
+  border-bottom: 1px solid #ffffff19;
+}
+#scores th {
+  background: #ffffff0e;
+}
+#scores [data-team='0'] th:first-child {
+  color: #61e3ee;
+}
+#scores [data-team='1'] th:first-child {
+  color: #ff956f;
+}
+#scores .self {
+  color: #ffcf78;
+  background: #ffcb650a;
+}
+#results:not(:empty) {
+  margin-bottom: 16px;
+}
+@media (max-height: 510px) {
+  body > #scoreboard {
+    padding: 9px;
+  }
+  #scores td,
+  #scores th {
+    padding: 3px 1px;
+    font-size: 12px;
+  }
+  body > #voice {
+    bottom: 0;
+    margin: 0;
+  }
+}
+@media (max-width: 520px) {
+  #voice {
+    flex-wrap: wrap;
+  }
+  #voiceState {
+    min-width: 100px;
+  }
+  body > #voice {
+    font-size: 10px;
+    white-space: normal;
+    width: max-content;
+    max-width: 94vw;
+  }
+  #scores th {
+    font-size: 12px;
+  }
+  #scores td {
+    font-size: 11px;
+  }
+  #rooms #rules {
+    font-size: 12px;
+  }
+  #roster.squads div {
+    font-size: 11px;
+  }
+}
+@media (pointer: fine) {
+  body:has(#menu[hidden]) > #showScores {
+    pointer-events: none;
+  }
+}
+@media (pointer: coarse) {
+  body:has(#menu[hidden]) > #voice span[data-live='true']::after {
+    content: '';
+  }
+  body:has(#menu[hidden]) > #voice #mic:not(:disabled) {
+    display: flex;
+    pointer-events: auto;
+    font-size: 12px;
+    height: 26px;
+  }
+  body:has(#menu[hidden]) > #voice:has(#hangup[hidden]) #mic {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  #rooms:has(#lobby:not([hidden])) h2 {
+    font-size: 26px;
+    margin: 0 0 4px;
+  }
+  #rooms:has(#lobby:not([hidden])) {
+    padding: 10px 14px;
+  }
+  #rooms:has(#lobby:not([hidden])) #hostRules {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 12px;
+  }
+  #rooms:has(#lobby:not([hidden])) select {
+    width: 74%;
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  #rooms #voice {
+    margin: 6px 0;
+  }
+  #roster.squads div {
+    padding: 5px 6px;
+    margin: 0;
+  }
+}

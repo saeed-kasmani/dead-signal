@@ -14,12 +14,38 @@ priv fn focus(mut s: [f64], id: u64, save: bool) {
     }
 }
 
+// A lethal hit pays every other recent contributor once. Clear the entire
+// row on death so a respawn or reused enemy slot starts with no assists.
+priv fn credit_hit(mut s: [f64], target: u64, lethal: bool) {
+    let base = DAMAGE_TIME+target*MAX_PLAYERS
+    let shooter = s[SELF].to_u64()
+    s[base+shooter] = s[ELAPSED]
+    if !lethal { return }
+    for j in 0..MAX_PLAYERS {
+        let p = player(j)
+        let hit = s[base+j]
+        if j != shooter && s[p+ACTIVE] > 0.0 && hit > 0.0 && s[ELAPSED]-hit <= 8.0 {
+            s[p+ASSISTS] += 1.0
+        }
+        s[base+j] = 0.0
+    }
+}
+
 priv fn deploy_player(mut s: [f64], id: u64) {
     let p = player(id)
     let x: [f64; 4] = [0.0,0.0,-15.0,15.0]
     let z: [f64; 4] = [14.0,-14.0,0.0,0.0]
-    s[p+PX] = if s[ONLINE] == 1.0 { x[id] } else { id.to_f64()*1.6-2.4 }
-    s[p+PZ] = if s[ONLINE] == 1.0 { z[id] } else { 12.0 }
+    if s[ONLINE] == 3.0 {
+        let lanes: [f64; 4] = [0.0,-4.0,4.0,8.0]
+        s[p+PX] = lanes[s[p+LANE].to_u64()]
+        s[p+PZ] = if s[p+TEAM] == 0.0 { 14.5 } else { -14.5 }
+    } else if s[ONLINE] == 1.0 {
+        s[p+PX] = x[id%4]
+        s[p+PZ] = z[id%4]
+    } else {
+        s[p+PX] = id.to_f64()*1.6-2.4
+        s[p+PZ] = 12.0
+    }
     s[p+EYE] = 1.65
     s[p+VY] = 0.0
     s[p+LOWER] = 0.0
@@ -106,6 +132,11 @@ priv fn multiplayer_step(mut s: [f64]) {
         focus(mut s,i,false)
         weapons(mut s)
         focus(mut s,i,true)
+        if s[ONLINE] == 3.0 && s[TEAM_SCORE+s[p+TEAM].to_u64()] >= TEAM_GOAL {
+            s[WINNER] = s[p+TEAM]
+            s[END] = 1.0
+            break
+        }
         if s[KILLS] >= GOAL && s[ONLINE] == 1.0 {
             s[WINNER] = i.to_f64()
             s[END] = 1.0

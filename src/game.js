@@ -48,6 +48,7 @@ let cfg = {
   fov: 71,
   gain: 55,
   motion: true,
+  blood: true,
   invert: false,
   mute: false,
   best: 0,
@@ -115,6 +116,7 @@ function volume() {
 volume()
 $('volume').onclick = () => {
   cfg.mute = !cfg.mute
+  room.voice.volume()
   volume()
   save()
   sound.start()
@@ -134,7 +136,7 @@ document.addEventListener('fullscreenchange', () =>
     document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen',
   ),
 )
-for (const id of ['sens', 'level', 'gain', 'motion', 'fov', 'invert']) {
+for (const id of ['sens', 'level', 'gain', 'motion', 'blood', 'fov', 'invert']) {
   const input = $(id),
     check = input.type === 'checkbox'
   if (check) input.checked = cfg[id]
@@ -171,6 +173,7 @@ const controls = coarse
       ['Reload', 'R'],
       ['Weapons', '1–5 / Q / Wheel'],
       ['Keyboard aim / fire', 'Arrows / F'],
+      ['Online scores / mute mic', 'Tab / V'],
       ['Pause', 'Esc or P'],
     ]
 for (const [name, button] of controls) {
@@ -274,6 +277,7 @@ const room = rooms(
 function pause() {
   if (mode !== 'live') return
   s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = s[K.ADS] = s[K.TRIGGER] = 0
+  room.showBoard(false)
   screen('paused')
 }
 function lock() {
@@ -310,6 +314,7 @@ function play() {
   }
   lock()
   document.activeElement?.blur()
+  room.showBoard(false)
   mode = 'live'
   sound.weather(true, s[K.INDOORS])
   menu.hidden = true
@@ -326,6 +331,15 @@ document.addEventListener('visibilitychange', () => {
 })
 addEventListener('keydown', (e) => {
   if ($('rooms').open) return
+  if (room.active && mode === 'live' && e.code === 'Tab') {
+    e.preventDefault()
+    room.showBoard(true)
+    return
+  }
+  if (room.active && e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey) {
+    room.voice.toggle()
+    return
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (panel) showPanel('')
     else if (mode === 'live') pause()
@@ -347,7 +361,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') s[K.SELECT] = ((s[K.GUN] + 1) % guns.length) + 1
   if (e.code === 'KeyF') pressed = true
 })
-addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('keyup', (e) => {
+  if (e.code === 'Tab') room.showBoard(false)
+  keys.delete(e.code)
+})
 canvas.addEventListener('wheel', (e) => {
   if (mode === 'live') s[K.SELECT] = ((s[K.GUN] + (e.deltaY < 0 ? guns.length - 1 : 1)) % guns.length) + 1
 })
@@ -459,6 +476,7 @@ function step() {
       if (s[p + K.ACTIVE] && i !== s[K.SELF] && s[p + K.SHOTS] > remoteShots[i]) {
         const dx = s[p] - s[K.PX],
           dz = s[K.PZ] - s[p + K.PZ]
+        if (cfg.blood) scene.hit(p)
         sound.rifle(Math.sin(Math.atan2(dx, dz) - yaw), Math.hypot(dx, dz))
       }
       remoteShots[i] = s[p + K.SHOTS]
@@ -475,6 +493,7 @@ function step() {
   }
   if (wave !== s[K.WAVE]) layer.wave()
   if (shots !== s[K.SHOTS]) {
+    if (cfg.blood) scene.hit(0)
     scene.fire()
     layer.shot()
     sound.shot(s[K.GUN], s[K.RESULT], s[s[K.TARGET] + 4] === K.SOLDIER)

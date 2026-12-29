@@ -104,8 +104,19 @@ pub const WINNER: u64 = 49
 pub const SHIELD: u64 = 50
 pub const INVENTORY: u64 = 51
 pub const PLAYERS: u64 = 2600
-pub const PLAYER_SIZE: u64 = 64
-pub const MAX_PLAYERS: u64 = 4
+pub const PLAYER_SIZE: u64 = 68
+pub const MAX_PLAYERS: u64 = 8
 pub const AVATARS: u64 = 720
 pub const GOAL: f64 = 10.0
 pub const INPUT_ACK: u64 = 62
+
+// Team deathmatch. These counters survive respawns and are not mirrored
+// through the active controller. TEAM_SCORE has one global field per side.
+pub const TEAM: u64 = 63
+pub const DEATHS: u64 = 64
+pub const ASSISTS: u64 = 65
+pub const LANE: u64 = 66
+pub const TEAM_SCORE: u64 = 52
+pub const TEAM_GOAL: f64 = 30.0
+pub const POSES: u64 = 3200
+pub const DAMAGE_TIME: u64 = 3400

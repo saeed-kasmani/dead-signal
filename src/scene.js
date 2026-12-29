@@ -1,3 +1,4 @@
+import { impacts } from './impacts.js'
 import { district, shelter } from './district.js'
 import { buildMap, climate } from './maps.js'
 import { weapon } from './weapon.js'
@@ -534,6 +535,7 @@ export function createScene(canvas, s) {
   const enemies = [],
     teammates = [],
     rivals = []
+  const blood = impacts(scene, s)
   const sparks = []
   const sparkMaterial = flat(0xffbf52)
   const hot = flat(0xff5421)
@@ -689,15 +691,17 @@ export function createScene(canvas, s) {
       for (let i = 0; i < K.MAX_PLAYERS; i++) {
         const p = K.PLAYERS + i * K.PLAYER_SIZE
         if (i === s[K.SELF] || !s[p + K.ACTIVE]) continue
-        const ally = s[K.ONLINE] === 2
+        const ally =
+          s[K.ONLINE] === 2 ||
+          (s[K.ONLINE] === 3 && s[p + K.TEAM] === s[K.PLAYERS + s[K.SELF] * K.PLAYER_SIZE + K.TEAM])
         const d = ((ally ? teammates : rivals)[i] ??= soldier(scene, map, glow, ally))
         const a = K.AVATARS + i * K.STRIDE
-        const t = K.TACTICS + (15 + i) * K.RECORD
+        const t = K.POSES + i * K.RECORD
         s[t + K.DUCK] = s[p + K.LOWER] / 0.72
         s[t + K.MOVING] = s[p + K.INVENTORY + K.PACE - K.SMG_MAG]
         s[t + K.TRACER] = s[p + K.SHOTS] > (d.shots || 0) ? 0.09 : Math.max(0, s[t + K.TRACER] - dt)
         d.shots = s[p + K.SHOTS]
-        d.pose(s, a, 15 + i, dt, p)
+        d.pose(s, a, i, dt, p)
       }
     for (let i = 0; i < K.SLOTS; i++) {
       const a = K.ENEMIES + i * K.STRIDE
@@ -766,6 +770,7 @@ export function createScene(canvas, s) {
       a.o.material.opacity = a.life * 4
       a.o.scale.setScalar(7 - a.life * 10)
     })
+    blood.update(dt, cfg.blood !== false)
     sparks.forEach((a) => {
       if (!a.o.visible) return
       a.life -= dt
@@ -864,6 +869,7 @@ export function createScene(canvas, s) {
       paints = new Set()
     for (const world of [scene, overlay, frame])
       world.traverse((obj) => {
+        if (obj.isInstancedMesh) obj.dispose()
         if (obj.isSkinnedMesh) obj.skeleton.dispose()
         if (obj.geometry) shapes.add(obj.geometry)
         if (obj.material) paints.add(obj.material)
@@ -883,5 +889,5 @@ export function createScene(canvas, s) {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     renderer.dispose()
   }
-  return { resize, draw, fire, map, dispose }
+  return { resize, draw, fire, map, dispose, hit: blood.hit }
 }

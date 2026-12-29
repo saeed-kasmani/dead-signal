@@ -201,10 +201,11 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
     let distance = obstruction(s,s[PX],s[EYE],s[PZ],dx,dy,dz)
     let target = 0u64
     let critical = false
-    let versus = s[ONLINE] == 1.0
+    let versus = s[ONLINE] == 1.0 || s[ONLINE] == 3.0
     let count = if versus { MAX_PLAYERS } else { SLOTS }
     for i in 0..count {
         let a = (if versus { AVATARS } else { ENEMIES })+i*STRIDE
+        if s[ONLINE] == 3.0 && s[player(i)+TEAM] == s[player(s[SELF].to_u64())+TEAM] { continue }
         if versus && (i.to_f64() == s[SELF] || s[player(i)+ACTIVE] == 0.0 || s[player(i)+SHIELD] > 0.0) { continue }
         if s[a+3] <= 0.0 { continue }
         let x = s[a]-s[PX]
@@ -253,17 +254,25 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
     }
     s[target+9] = 0.085
     if versus {
-        let victim = player((target-AVATARS)/STRIDE)
+        let id = (target-AVATARS)/STRIDE
+        let victim = player(id)
+        credit_hit(mut s,id,s[target+3] <= 0.0)
         s[victim+HP] = larger(0.0,s[target+3])
         s[victim+INVULN] = 0.16
         s[victim+DMG_X] = -dx
         s[victim+DMG_Z] = -dz
         if s[target+3] <= 0.0 {
+            s[victim+DEATHS] += 1.0
+            if s[ONLINE] == 3.0 {
+                let team = s[player(s[SELF].to_u64())+TEAM].to_u64()
+                s[TEAM_SCORE+team] += 1.0
+            }
             s[victim+RESPAWN] = 3.0
             s[KILLS] += 1.0
         }
         return
     }
+    if s[ONLINE] == 2.0 { credit_hit(mut s,(target-ENEMIES)/STRIDE,s[target+3] <= 0.0) }
     if s[target+3] <= 0.0 {
         s[LEFT] -= 1.0
         s[KILLS] += 1.0
@@ -375,7 +384,10 @@ priv fn projectiles(mut s: [f64]) {
                 s[q+INVULN] = 0.42
                 s[q+DMG_X] = -s[p+3]
                 s[q+DMG_Z] = -s[p+5]
-                if coop && s[q+HP] == 0.0 { s[q+RESPAWN] = 5.0 }
+                if coop && s[q+HP] == 0.0 {
+                    s[q+RESPAWN] = 5.0
+                    s[q+DEATHS] += 1.0
+                }
             }
             break
         }
@@ -406,7 +418,7 @@ pub fn step(mut s: [f64], init: f64) {
     if s[END] != 0.0 { return }
     s[ELAPSED] += DT
     for i in 0..4u64 { s[SUPPLY+i*3+2] = tick(s[SUPPLY+i*3+2]) }
-    if s[ONLINE] == 1.0 {
+    if s[ONLINE] == 1.0 || s[ONLINE] == 3.0 {
         multiplayer_step(mut s)
         return
     }

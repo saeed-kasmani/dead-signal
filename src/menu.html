@@ -74,35 +74,40 @@
 <label>Field of view <input type="range" min="55" max="90" id="fov"><output></output></label>
 <label>Sound volume <input type="range" min="0" max="100" id="gain"><output></output></label>
 <label>Weapon motion<input type="checkbox" id="motion"></label>
+<label>Blood effects<input type="checkbox" id="blood"></label>
 <label>Invert Y axis<input type="checkbox" id="invert"></label>
 </div>
 <button id="close"><svg><use href="#back"/></svg>Back</button>
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.4</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.5</small>
 </footer>
 </div>
 <dialog id="rooms" aria-labelledby="roomTitle">
-<div class="eyebrow"><i></i> DEAD SIGNAL &nbsp; / &nbsp; 2–4 PLAYERS</div>
+<div class="eyebrow"><i></i> DEAD SIGNAL &nbsp; / &nbsp; 2–8 PLAYERS</div>
 <h2 id="roomTitle">MULTIPLAYER</h2>
 <div id="setup">
 <label>Call sign<input id="callsign" maxlength="16" autocomplete="off" placeholder="Player"></label>
 <label>Starting weapon<select id="roomGun"></select></label>
 </div>
 <div id="hostRules">
-<label>Mode<select id="rules"><option value="1">Versus</option><option value="2">Co-op</option></select></label>
+<label>Mode<select id="rules"><option value="1">Versus</option><option value="2">Co-op</option><option value="3">Team Deathmatch</option></select></label>
 <label>Map<select id="arena"></select></label>
 </div>
 <p id="objective"></p>
 <div id="lobby" hidden>
 <div id="roster"></div>
+<div id="voiceDock"><div id="voice"><span id="voiceState" role="status"></span><button id="mic">Join voice</button><button id="hangup" hidden>Leave voice</button></div></div>
 <div id="share"><input id="invite" aria-label="Invite link" readonly><button id="copy">Copy link</button></div>
 </div>
 <div id="roomStatus" role="status"></div>
+<div id="results"></div>
 <div id="roomActions"><button id="backRoom">Back</button><button class="primary" id="connect">Create room</button><button class="primary" hidden id="startMatch">Start match</button></div>
-<p id="privacy">Share only with friends. Direct connections can reveal your IP address to other players. The host must keep this tab active.</p>
+<p id="privacy">Share only with friends. Peers may see your IP address. The host must keep this tab active. Voice stays on between rounds until you leave voice or the room.</p>
 </dialog>
+<button id="showScores" hidden>Scores</button>
+<section id="scoreboard" hidden aria-label="Scoreboard"><div class="eyebrow"><i></i> SCOREBOARD</div><div id="scores"></div></section>
 <div id="error" hidden></div>
 <script>/*GAME*/</script>
 </body></html>

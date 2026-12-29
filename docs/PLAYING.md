@@ -10,18 +10,29 @@ Your selection is saved locally when storage is available. All five weapons stay
 
 ## Online rooms
 
-**Hosting.** Open the [live game](https://saeed-kasmani.github.io/dead-signal/) and select **Multiplayer**. Choose a call sign and starting weapon. Select **Versus** or **Co-op**, pick a map, then choose **Create room**. Use **Copy link** to share the invite privately. If clipboard access is blocked, select and copy the link manually. Start once everyone appears in the roster. The host's difficulty setting applies to co-op.
+**Hosting.** Open the [live game](https://saeed-kasmani.github.io/dead-signal/) and select **Multiplayer**. Choose a call sign and starting weapon. Select **Team Deathmatch**, **Versus** or **Co-op**, pick a map, then choose **Create room**. Use **Copy link** to share the invite privately. If clipboard access is blocked, select and copy the link manually. Start once everyone appears in the roster. The host's difficulty setting applies to co-op.
 
 **Joining.** Open the entire link, including the `#room=` part. Enter a call sign, pick your weapon and press **Join room**. Wait for the host to start. Click the play area to capture the mouse. You can switch weapons during the match.
 
-- **Versus** is a free-for-all. Get 10 kills to win. Red diamonds on the radar mark opponents. A kill earns one point regardless of weapon. You return after three seconds.
-- **Co-op** has five shared waves. Look for teammates' names, cyan armbands and cyan radar diamonds. Health and ammo belong to individual players, supplies are shared, and friendly fire is off. You respawn after five seconds if someone survives. The round ends if the whole squad falls.
-- **Both modes** give two seconds of protection on spawn. Esc or P opens your menu while the match continues. Select **Resume** to get back in. Online scores are separate from solo records.
+- **Team Deathmatch** supports 2–8 players. The lobby assigns players to Atlas or Viper, with up to four per team. Check your team before the host starts. The first team to 30 kills wins. Friendly fire is off. Teammates have cyan armbands and name tags. Opponents have red armbands. Respawns take three seconds. The round stops if one team empties.
+- **Versus** supports 2–4 players and is a free-for-all. Get 10 kills to win. Red diamonds on the radar mark opponents. A kill earns one point regardless of weapon. You return after three seconds.
+- **Co-op** supports 2–4 players and has five shared waves. Look for teammates' names, cyan armbands and cyan radar diamonds. Health and ammo belong to individual players, supplies are shared, and friendly fire is off. You respawn after five seconds if someone survives. The round ends if the whole squad falls.
+- **All online modes** give two seconds of protection on spawn. Esc or P opens your menu while the match continues. Select **Resume** to get back in. Online scores are separate from solo records.
 - **Rematches** use the same lobby. The host can change the map or mode between matches. New players can join while the lobby is open. If only the host remains, the game returns to the lobby. Closing the host tab ends the room.
+
+### Voice and scoreboard
+
+Select **Join voice** in the lobby or pause menu and allow microphone access. Voice is off by default. Team Deathmatch connects opted-in teammates only. In Versus and Co-op everyone who joins voice can hear each other. The status shows the channel, microphone state and number connected including you. Press **V** or use the mic button to mute your outgoing audio while continuing to listen. The speaker icon controls playback. Use **Leave voice** to release your microphone.
+
+Voice can stay live while paused and between rounds. Leaving the room, changing modes or being moved to a different team disconnects voice. Join again to speak in the new channel. If voice is unavailable, try the HTTPS game link and check the browser's site permissions. You can play without a microphone.
+
+Hold **Tab** during play or tap **Scores** on touch devices. The scoreboard shows kills, deaths and assists, sorted by kills, then assists and fewer deaths. You earn an assist when another player finishes an opponent you damaged within the previous eight seconds. An enemy life can earn you one assist. Your stats persist through respawns and reset each match. The final scoreboard is in the lobby.
+
+To disable the droplets and ground marks locally, open **Settings** and uncheck **Blood effects**. This leaves damage and scoring unchanged.
 
 ### Connection help and privacy
 
-Keep the host tab in the foreground. A hidden tab can slow or freeze the simulation. If a room is unavailable, check that the host still has the lobby open, there are fewer than four players, and everyone has refreshed to the latest version. A full or active room will decline new players. If a connection times out, try another network that allows WebRTC. Some managed networks block it.
+Keep the host tab in the foreground. A hidden tab can slow or freeze the simulation. If a room is unavailable, check that the host still has the lobby open, there is a free slot for the selected mode, and everyone has refreshed to the latest version. A full or active room will decline new players. If a connection times out, try another network that allows WebRTC. Some managed networks block it.
 
 Invite links grant access to anyone who has them. Direct connections can reveal network addresses to other players. PeerJS Cloud helps browsers find each other, and WebRTC may use a relay. Play with people you trust. For a fresh link, close the room and create another. No multiplayer connection is needed for solo play.
 

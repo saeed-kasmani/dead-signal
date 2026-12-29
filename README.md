@@ -2,9 +2,9 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.4.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.5.0
 
-Dead Signal is a browser FPS with offline solo play and **online rooms for 2–4 players**. Challenge friends in a free-for-all or team up to defend the district against riflemen and drones.
+Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
 ![First-person firefight in the rain at Relay Station](gameplay.jpg)
 
@@ -17,8 +17,11 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for 2–4
 
 | Mode | Objective | Respawn |
 | --- | --- | --- |
-| Versus | First player to 10 kills wins | 3 seconds |
-| Co-op | Clear five waves together, with friendly fire off | 5 seconds if a teammate survives |
+| Team Deathmatch · 2–8 players | First team to 30 kills wins | 3 seconds |
+| Versus · 2–4 players | First player to 10 kills wins | 3 seconds |
+| Co-op · 2–4 players | Clear five waves together, with friendly fire off | 5 seconds if a teammate survives |
+
+**Voice and scores.** Choose **Join voice** in the lobby to use your microphone. Team Deathmatch routes voice to teammates, while Versus and Co-op use room voice. Press **V** to mute or unmute your mic. Hold **Tab** or tap **Scores** to see kills, deaths and assists.
 
 The host runs the match and must keep the game tab active. Rooms use WebRTC and require internet access. Share links only with trusted friends. See the [multiplayer guide](docs/PLAYING.md#online-rooms) for connection help, privacy details and rematches.
 
@@ -41,6 +44,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 - **Three maps** span a rainy industrial yard, sandstone ruins at dusk and a snowbound radar base.
 - **Twelve enterable buildings** offer multiple exits and indoor cover. Soldiers move between firing positions, duck behind equipment and follow you inside.
 - **Five weapons** range from a pistol and submachine gun to a pump shotgun and a scoped marksman rifle.
+- **Animated soldiers** have fitted faces and articulated movement, with foot planting, recoil, landing and reload animations. Blood effects can be switched off in Settings.
 - **Three difficulty settings**, mouse and keyboard input, touch controls and local high scores let you tailor a run.
 
 ![Fighting from cover inside the Transit building](interior.jpg)
@@ -65,4 +69,4 @@ npm test
 npm run test:browser
 ```
 
-The browser tests require Google Chrome. Run `npm run test:multiplayer` separately with an internet connection to exercise a real room. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.
+The browser tests require Google Chrome. Run `npm run test:multiplayer` separately with an internet connection to exercise a real room. Run `TDM=1 npm run test:multiplayer` to exercise eight players and synthetic microphone streams. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.

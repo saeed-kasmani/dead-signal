@@ -1,3 +1,4 @@
+import { faceMesh, faceMaterial } from './faces.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -35,6 +36,12 @@ function weightMesh(geo) {
   for (let i = 0; i < p.count; i++) {
     const x = Math.abs(p.getX(i)),
       y = p.getY(i)
+    // Leave the helmet and ear protectors intact and recess the original
+    // balaclava under the fitted face and chin.
+    if (y > 1.56 && y < 1.758 && x < 0.092 && p.getZ(i) > 0) {
+      const inset = smooth(y, 1.56, 1.614) * (1 - smooth(y, 1.735, 1.758)) * (1 - smooth(x, 0.074, 0.092))
+      p.setZ(i, p.getZ(i) * (1 - 0.62 * inset))
+    }
     const offset = p.getX(i) < 0 ? 2 : 8
     const armEdge = 0.259 - 0.073 * smooth(y, 1.02, 1.4)
     const arm =
@@ -62,7 +69,7 @@ function weightMesh(geo) {
       indices.push(j)
       weights.push(f / total)
     }
-    const factor = y < 0.2 ? 0.39 : y > 1.64 ? 1.32 : 2.16
+    const factor = y < 0.2 ? 0.22 : y > 1.64 ? 1.32 : 2.16
     colors.push(factor, factor, factor)
   }
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
@@ -213,19 +220,34 @@ export function soldier(scene, map, glow, ally = false) {
   }
   fit(body, pads, 0.17, 0.012, -0.14, 0.013, 0.331, 0.013)
   fit(body, webbing, 0.17, -0.21, -0.137, 0.09, 0.18, 0.105)
-  // Contoured ballistic goggles over the exposed eye area.
-  const visor = new T.MeshPhysicalMaterial({
-    color: 0x593321,
-    roughness: 0.18,
-    metalness: 0.47,
-    clearcoat: 1,
-    envMapIntensity: 1.9,
-  })
-  for (let k of [-1, 1]) {
-    fit(head, pads, k * 0.043, 0.18, 0.099, 0.095, 0.069, 0.052, 0.019)
-    fit(head, visor, k * 0.043, 0.181, 0.122, 0.083, 0.049, 0.026, 0.012)
-    fit(head, webbing, k * 0.092, 0.173, 0.055, 0.018, 0.027, 0.116)
+  const faceSkin = new T.Mesh(faceMesh(0), faceMaterial())
+  faceSkin.castShadow = faceSkin.receiveShadow = true
+  head.add(faceSkin)
+  // Retaining straps wrap around the jaw, with a short headset boom.
+  for (const sign of [-1, 1]) {
+    const strap = new T.Mesh(new T.CapsuleGeometry(0.006, 0.108, 3, 7), pads)
+    strap.position.set(0.072 * sign, 0.115, 0.051)
+    strap.rotation.x = -0.5
+    strap.rotation.z = -sign * 0.22
+    head.add(strap)
   }
+  const boom = new T.Mesh(
+    new T.TubeGeometry(
+      new T.CatmullRomCurve3([
+        vec(0.12, 0.147, 0.018),
+        vec(0.105, 0.107, 0.093),
+        vec(0.068, 0.092, 0.128),
+        vec(0.048, 0.093, 0.133),
+      ]),
+      10,
+      0.0026,
+      6,
+      false,
+    ),
+    buckle,
+  )
+  head.add(boom)
+  fit(head, pads, 0.04, 0.093, 0.133, 0.028, 0.014, 0.016, 0.007)
   const legs = [-1, 1].map((side, i) => {
     const ix = 2 + 6 * i
     const [thigh, shin, boot, arm, sleeve, hand] = bones.slice(ix, ix + 6)
@@ -239,7 +261,7 @@ export function soldier(scene, map, glow, ally = false) {
     fit(shin, pads, 0, -0.013, 0.082, 0.126, 0.14, 0.046, 0.021)
     fit(shin, webbing, 0, -0.017, 0.108, 0.103, 0.112, 0.019, 0.008)
     for (let j = 0; j < 3; j++) fit(shin, pads, 0, -0.041 + j * 0.02, 0.12, 0.063, 0.007, 0.004)
-    return { side, ix, thigh, shin, boot, arm, sleeve, hand }
+    return { side, ix, thigh, shin, boot, arm, sleeve, hand, plant: vec() }
   })
   for (const [parent, bins] of gearBins)
     for (const [m, parts] of bins) {
@@ -268,6 +290,11 @@ export function soldier(scene, map, glow, ally = false) {
   ground.rotation.x = -Math.PI / 2
   ground.position.y = 0.059
   g.add(ground)
+  let airborne = 0,
+    land = 0,
+    kick = 0,
+    flinch = 0,
+    lean = 0
   let initialized = false,
     run = 0,
     ready = 1,
@@ -277,7 +304,9 @@ export function soldier(scene, map, glow, ally = false) {
     stepX = 0,
     stepZ = 1
   function pose(s, a, i, dt, player = 0) {
-    const t = K.TACTICS + i * K.RECORD
+    const t = (player ? K.POSES : K.TACTICS) + i * K.RECORD
+    const style = (i + map + (player ? 1 : 0)) % 4
+    faceSkin.geometry = faceMesh(style)
     const alive = s[a + 3] > 0
     fallen = alive ? 0 : fallen + dt * 1.8
     const vx = s[a] - g.position.x,
@@ -290,74 +319,111 @@ export function soldier(scene, map, glow, ally = false) {
       z = player ? s[player + K.AIM_Z] : s[target + K.PZ] - s[a + 2]
     const distance = Math.hypot(vx, vz)
     const face = Math.atan2(x, z)
-    const traveling = alive && s[t + K.PHASE] === 1 && s[t + K.MOVING] > 0
+    const speed = alive ? s[t + K.MOVING] : 0
+    const sprint = smooth(speed, 5.9, 9)
+    const reloadTime = player ? s[player + K.RELOAD] : 0
+    const progress = reloadTime
+      ? 1 - reloadTime / Math.max(0.01, s[player + K.INVENTORY + K.RELOAD_LENGTH - K.SMG_MAG])
+      : 0
+    const reload = smooth(progress, 0, 0.2) * (1 - smooth(progress, 0.75, 1))
+    const traveling =
+      alive && (player ? sprint > 0.2 && !s[player + K.TRIGGER] : s[t + K.PHASE] === 1 && speed > 0)
+    const duck = s[t + K.DUCK]
+    const stepLength = 0.71 + 0.15 * smooth(speed, 2, 4) + 0.42 * sprint - 0.19 * duck
+    const settled = initialized && distance < 1.4 && dt < 0.18
     const delta = (a) => Math.atan2(Math.sin(a), Math.cos(a))
     const damp = (a, b, k) => T.MathUtils.damp(a, b, k, dt)
     if (alive) {
-      if (distance > 0.8 || !initialized) {
+      if (!settled) {
         g.rotation.y = face
         stride = i * 1.37
         heading = face
         initialized = true
       } else if (distance > 0.0001) {
         heading = Math.atan2(vx, vz)
-        stride += distance * 3.75
+        stride += (distance * Math.PI) / stepLength
       }
-      g.rotation.y += delta((traveling ? heading : face) - g.rotation.y) * (1 - Math.exp(-dt * 16))
+      g.rotation.y +=
+        delta((traveling && !player ? heading : face) - g.rotation.y) * (1 - Math.exp(-dt * 16))
       stepX = Math.sin(heading - g.rotation.y)
       stepZ = Math.cos(heading - g.rotation.y)
     } else initialized = false
-    run = damp(run, alive ? Math.min(1, s[t + K.MOVING] / 4.2) : 0, 13)
-    const duck = s[t + K.DUCK]
+    const jumping = alive && player && Math.abs(s[player + K.VY]) > 0.09
+    if (!jumping && airborne > 0.6) land = 0.065
+    airborne = damp(airborne, jumping ? 1 : 0, 19)
+    land = damp(land, 0, 12)
+    run = damp(run, Math.min(1, speed / 2.1) * (1 - airborne), 16)
+    lean = damp(lean, run * stepX, 10)
+    const transfer = Math.sin(stride) * run
+    const torsion = Math.cos(stride) * run
+    const shoulderWidth = [1.03, 1.08, 1, 0.97][style]
+    body.scale.x = shoulderWidth
+    head.scale.x = 1 / shoulderWidth
     const firing = s[t + K.TRACER] > 0 && alive
     const breathe = Math.sin(s[K.ELAPSED] * 3.2 + i * 1.83)
-    const lift = run * 0.035 * Math.cos(stride * 2) + 0.006 * breathe
-    const recoil = firing ? s[t + K.TRACER] * 0.72 : 0
+    const lift = -(1 + Math.cos(2 * stride)) * (0.021 + 0.011 * sprint) * run + 0.005 * breathe - land
+    kick = firing ? Math.max(kick, s[t + K.TRACER] * 0.84) : damp(kick, 0, 26)
+    const recoil = kick
     const fall = Math.min(fallen, 1)
     const slump = fall * fall * (3 - 2 * fall)
     const height = s[a + 1] - foot + lift
     const pitch = player
       ? -Math.asin(s[player + K.AIM_Y])
       : -Math.atan2(s[target + K.EYE] - height, Math.hypot(x, z))
-    const hit = s[a + 9]
+    flinch = Math.max(s[a + 9], damp(flinch, 0, 17))
+    const hit = flinch
     const twist = T.MathUtils.clamp(delta(face - g.rotation.y), -0.55, 0.55)
-    ready = damp(ready, traveling ? 0 : 1 - duck * 0.8, 10)
+    ready = damp(ready, traveling ? 0.08 : 1 - duck * 0.23 - 0.49 * reload, 10)
     body.position.set(
-      0.025 * run * Math.sin(stride),
+      0.027 * transfer + 0.038 * lean + 0.055 * slump * (style % 2 ? 1 : -1),
       height * (1 - slump) + 0.204 * slump,
-      -recoil * 0.33 - 0.46 * slump,
+      -recoil * 0.44 - 0.042 * duck - 0.44 * slump - 0.025 * reload,
     )
     body.rotation.set(
-      0.105 + 0.17 * run + 0.13 * duck - 0.65 * hit - 1.55 * slump,
-      0.066 + twist * 0.4 + 0.055 * Math.sin(stride) * run,
-      run * 0.059 * Math.sin(stride) + slump * 0.3 - 0.027,
+      0.107 + 0.095 * run + 0.11 * sprint + 0.18 * duck + 0.07 * reload - 0.9 * hit - 1.48 * slump,
+      0.066 + twist * 0.4 + torsion * (0.08 + 0.065 * sprint) - 0.24 * reload + 0.28 * slump,
+      0.049 * transfer - 0.14 * lean + slump * (style % 2 ? 0.41 : -0.41) - 0.027,
     )
     head.position.set(-0.035 * ready, 0.003 - duck * 0.018, 0.025 + ready * 0.041)
     head.rotation.set(
-      0.68 * pitch - 0.09 + duck * 0.23 - hit * 0.8,
-      -body.rotation.y + twist,
-      -0.106 * ready,
+      T.MathUtils.clamp(0.68 * pitch, -0.58, 0.6) -
+        0.09 -
+        0.1 * run -
+        0.08 * duck -
+        hit * 0.9 +
+        0.27 * reload +
+        0.2 * slump,
+      -body.rotation.y + twist + 0.03 * breathe + 0.37 * slump,
+      -0.082 * ready - 0.5 * body.rotation.z,
     )
-    rig.position.z = -recoil
+    rig.position.set(0.04 * reload, 0.009 * transfer + 0.03 * reload, -recoil - 0.079 * reload)
     rig.rotation.set(
       pitch * ready -
         0.105 +
         0.49 * (1 - ready) +
-        0.052 * run * Math.cos(stride * 2) -
+        0.038 * run * Math.cos(stride * 2) -
+        0.06 * run -
+        0.16 * duck -
         recoil * 2 +
         0.009 * breathe +
         slump * 0.41,
       -body.rotation.y + twist * ready,
-      0.16 * (1 - ready) + 0.025 + hit,
+      0.16 * (1 - ready) + 0.025 + hit + 0.67 * reload - 0.08 * transfer,
     )
     flash.visible = core.visible = firing
     body.updateMatrix()
     rig.updateMatrix()
-    for (const { side, ix, thigh, shin, boot, arm, sleeve, hand } of legs) {
+    for (const { side, ix, thigh, shin, boot, arm, sleeve, hand, plant } of legs) {
       const shoulder = vec(side * 0.205, -0.055, -0.054).applyMatrix4(body.matrix)
       const wrist = (side < 0 ? vec(-0.136, -0.111, 0.214) : vec(0.002, -0.104, 0.463))
         .applyMatrix4(rig.matrix)
         .applyMatrix4(body.matrix)
+      if (side > 0 && reload) {
+        // Support hand releases the fore-end, draws from the belt and seats the magazine.
+        const belt = vec(0.143, -0.413, 0.179).applyMatrix4(body.matrix)
+        const well = vec(-0.028, -0.149, 0.355).applyMatrix4(rig.matrix).applyMatrix4(body.matrix)
+        wrist.lerp(belt.lerp(well, smooth(progress, 0.32, 0.61)), reload)
+      }
       const elbow = shoulder.clone().lerp(wrist, 0.55)
       const elbowAxis = wrist.clone().sub(shoulder).normalize()
       const outward = vec(side * 0.56, -1, -0.11)
@@ -371,7 +437,7 @@ export function soldier(scene, map, glow, ally = false) {
       hand.position.copy(wrist)
       hand.quaternion.copy(body.quaternion).multiply(rig.quaternion)
       hand.rotateY(-side * 0.71)
-      hand.rotateX(-1.47)
+      hand.rotateX(-1.47 + (side > 0 ? 0.64 * reload : 0))
       hand.scale.set(0.87, 0.72, 0.98)
 
       const hip = vec(
@@ -379,11 +445,36 @@ export function soldier(scene, map, glow, ally = false) {
         body.position.y - 0.56 * Math.cos(body.rotation.x),
         -0.045 - 0.56 * Math.sin(body.rotation.x) + body.position.z,
       )
-      const swing = run * 0.335 * Math.sin(stride)
+      const phase = (stride / (2 * Math.PI) + (side === 1 ? 0 : 0.5)) % 1
+      const contact = 0.54 - 0.19 * sprint
+      const swing = smooth(phase, contact, 1)
+      const reach = stepLength * contact
+      const travel = run * reach * (phase < contact ? 1 - (2 * phase) / contact : 2 * swing - 1)
+      const clearance = phase < contact ? 0 : Math.sin((Math.PI * (phase - contact)) / (1 - contact))
       const ankle = vec(
-        side * (0.157 + duck * 0.085 + stepX * swing * 0.41),
-        0.11 + Math.max(0, side * Math.cos(stride)) * 0.192 * run,
-        side * (0.14 * (1 - run) + stepZ * swing + duck * 0.118) + slump * 0.77,
+        side * (0.145 + 0.081 * duck) + stepX * travel,
+        0.11 + run * clearance * (0.14 + 0.16 * sprint - 0.05 * duck) + airborne * (0.19 + 0.095 * side),
+        side * (0.14 * (1 - run) + duck * 0.119 + airborne * 0.17) +
+          stepZ * travel +
+          slump * (0.73 + 0.1 * side),
+      )
+      // Hold a planted foot in world space while the pelvis turns over it.
+      const cosine = Math.cos(g.rotation.y),
+        sine = Math.sin(g.rotation.y)
+      if (settled && alive && phase < contact && run > 0.65 && airborne < 0.05 && plant.y > 0) {
+        const px = plant.x - g.position.x,
+          pz = plant.z - g.position.z
+        const localX = px * cosine - pz * sine,
+          localZ = px * sine + pz * cosine
+        if (Math.hypot(localX - ankle.x, localZ - ankle.z) < 0.21) {
+          ankle.x = localX
+          ankle.z = localZ
+        }
+      }
+      plant.set(
+        g.position.x + ankle.x * cosine + ankle.z * sine,
+        phase < contact ? 1 : 0,
+        g.position.z - ankle.x * sine + ankle.z * cosine,
       )
       const knee = hip.clone().lerp(ankle, 0.5)
       const bend = Math.sqrt(Math.max(0.004, 0.452 ** 2 - hip.distanceToSquared(ankle) / 4))
@@ -396,7 +487,7 @@ export function soldier(scene, map, glow, ally = false) {
       segment(shin, knee, ankle, ix + 1)
       boot.scale.set(1, 1, 1)
       boot.position.copy(ankle)
-      boot.rotation.x = 0.42 * run * Math.max(0, side * Math.cos(stride + 0.84))
+      boot.rotation.x = run * clearance * (0.69 - 1.04 * swing) + 0.33 * airborne - 0.18 * slump
       boot.rotation.y = side * (0.17 + slump)
     }
     if (!alive && fallen > 6) g.visible = false

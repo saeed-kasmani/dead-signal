@@ -12,6 +12,8 @@ const browser = await chromium.launch({
   channel: 'chrome',
   args: [
     '--enable-unsafe-swiftshader',
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
   ],
@@ -30,6 +32,13 @@ async function open(url) {
   })
   // Read the strings painted on the actual game HUD.
   await page.addInitScript(() => {
+    const media = navigator.mediaDevices
+    const getAudio = media.getUserMedia.bind(media)
+    media.getUserMedia = async (constraints) => {
+      const stream = await getAudio(constraints)
+      window.testMicTrack = stream.getAudioTracks()[0]
+      return stream
+    }
     const ctx = CanvasRenderingContext2D.prototype
     const draw = ctx.fillText
     window.hudText = new Set()
@@ -45,7 +54,7 @@ const saw = (page, t) => page.waitForFunction((t) => window.hudText.has(t), t, {
 async function shot(page, name) {
   if (process.env.SHOTS) await page.screenshot({ path: '.tools/' + name + '.jpg' })
 }
-try {
+async function classic() {
   const host = await open(url)
   await shot(host, 'menump')
   await host.click('#multiplayer')
@@ -113,12 +122,101 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log('Room shutdown passed')
+}
+async function deathmatch() {
+  const host = await open(url)
+  await host.click('#multiplayer')
+  await host.fill('#callsign', 'Alpha')
+  await host.selectOption('#rules', '3')
+  await host.click('#connect')
+  await host.waitForSelector('#invite')
+  const link = await host.inputValue('#invite')
+  const roster = ['Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India']
+  for (const name of roster) {
+    const p = await open(link)
+    await p.fill('#callsign', name)
+    await p.click('#connect')
+    if (name === 'India') {
+      await p.waitForFunction(() => document.getElementById('roomStatus').textContent.includes('full'))
+      await p.click('#backRoom')
+    } else await p.waitForSelector('#roster div')
+  }
+  const players = pages.slice(0, 8)
+  for (const team of [0, 1])
+    assert.equal(await host.locator('#roster [data-team="' + team + '"]').count(), 4)
+  console.log('Eight players, balanced teams and ninth player refused')
+  const [, opponent, ally] = players
+  for (const p of [host, opponent, ally]) {
+    assert.equal(await p.evaluate(() => !!window.testMicTrack), false)
+    await p.click('#mic')
+    await p.waitForFunction(() => window.testMicTrack?.enabled)
+  }
+  const remoteAudio = (page) =>
+    page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('audio[data-voice]')).some(
+          (el) => el.currentTime > 0 && el.srcObject?.active,
+        ),
+      null,
+      { timeout: 22000 },
+    )
+  await Promise.all([remoteAudio(host), remoteAudio(ally)])
+  assert.equal(await opponent.locator('audio[data-voice]').count(), 0)
+  await ally.click('#mic')
+  assert.equal(await ally.evaluate(() => window.testMicTrack.enabled), false)
+  await ally.click('#mic')
+  await shot(host, 'tdm-room')
+  console.log('Fake microphones, bidirectional team audio, isolation and mute passed')
+  await host.click('#startMatch')
+  await Promise.all(players.map((page, i) => saw(page, i % 2 ? 'YOU   /   VIPER' : 'YOU   /   ATLAS')))
+  await opponent.keyboard.down('f')
+  await saw(host, 'RESPAWNING IN 3')
+  await opponent.keyboard.up('f')
+  await host.keyboard.press('v')
+  assert.equal(await host.evaluate(() => window.testMicTrack.enabled), false)
+  await Promise.all(
+    players.map(async (p) => {
+      await p.keyboard.down('Tab')
+      await p.waitForFunction(
+        () =>
+          document.querySelectorAll('#scores tbody tr').length === 8 &&
+          document.querySelector('#scores [data-team="1"] tbody td:nth-child(2)').textContent === '1',
+      )
+      assert.equal(
+        await p
+          .locator('#scores [data-team="0"] tbody tr')
+          .filter({ hasText: 'Alpha' })
+          .locator('td:nth-child(3)')
+          .textContent(),
+        '1',
+      )
+      assert.equal(
+        await p.locator('#scores [data-team="1"] tbody td:nth-child(4)').first().textContent(),
+        '0',
+      )
+    }),
+  )
+  await shot(host, 'tdm-board')
+  await Promise.all(players.map((p) => p.keyboard.up('Tab')))
+  await shot(ally, 'tdm-game')
+  console.log('Eight synchronized scoreboards and in-match mic mute passed')
+  await host.keyboard.press('p')
+  await host.click('#leave')
+  await ally.waitForFunction(() => window.testMicTrack.readyState === 'ended')
+  assert.equal(await host.evaluate(() => window.testMicTrack.readyState), 'ended')
+  assert.deepEqual(errors, [])
+  console.log('Microphones released after closing the room')
+}
+try {
+  if (process.env.TDM) await deathmatch()
+  else await classic()
 } catch (e) {
-  for (const p of pages) {
+  for (const p of pages.slice(0, 3)) {
     console.log(
       await p.evaluate(() => [
         document.querySelector('#roomStatus').textContent,
         document.querySelector('#brief').textContent,
+        document.querySelector('#voiceState').textContent,
         Array.from(window.hudText).slice(-35),
       ]),
     )

@@ -1,3 +1,5 @@
+import { voiceChat } from './voice.js'
+import { scoreboard, teamNames } from './scoreboard.js'
 import { Peer } from 'peerjs'
 import { guns, maps } from './catalog.js'
 import { prediction, snapshot, view, applyFrame, slot, controls, feed } from './network.js'
@@ -11,7 +13,7 @@ const clean = (name) =>
         .slice(0, 16)
     : ''
 const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < count
-const prefix = 'dead-signal-14-'
+const prefix = 'dead-signal-15-'
 const code = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 
@@ -19,6 +21,49 @@ export function rooms(s, cfg, save, ready, begin, home) {
   const panel = $('rooms')
   const links = new Set()
   const motion = prediction(s)
+  const board = scoreboard(s)
+  let teams = Array(K.MAX_PLAYERS).fill(0)
+  const capacity = () => (mode === 3 ? K.MAX_PLAYERS : 4)
+  const voice = voiceChat((enabled) => {
+    if (me) send(links.values().next().value?.c, { type: 'voice', enabled })
+    else routeVoice()
+  }, cfg)
+  function routeVoice() {
+    const members = Array(K.MAX_PLAYERS).fill(null)
+    if (voice.enabled) members[0] = peer.id
+    for (const l of links) if (l.id > 0 && l.voice) members[l.id] = l.c.peer
+    const channel = (id) =>
+      members.map((member, i) => (mode !== 3 || teams[i] === teams[id] ? member : null))
+    voice.members(channel(0), 0)
+    for (const l of links) if (l.id > 0) send(l.c, { type: 'channel', members: channel(l.id) })
+  }
+  function assignTeams() {
+    const counts = [0, 0]
+    teams = names.map((name, i) => {
+      if (!name || mode !== 3) return 0
+      const team = counts[0] <= counts[1] ? 0 : 1
+      counts[team]++
+      return team
+    })
+    for (const l of links)
+      if (l.id > 0 && l.team !== teams[l.id]) {
+        l.voice = false
+        l.team = teams[l.id]
+      }
+  }
+  function showBoard(visible) {
+    if (!active) return
+    board.show(visible)
+    if (visible) board.render(names, me)
+  }
+  $('showScores').onclick = () => showBoard(!board.visible)
+  function matchUI(playing) {
+    $('showScores').hidden = !playing
+    if (playing) {
+      document.body.append($('voice'))
+      $('showScores').textContent = matchMedia('(pointer:coarse)').matches ? 'Scores' : 'Tab / Scores'
+    } else $('voiceDock').append($('voice'))
+  }
   let peer,
     invite,
     timeout,
@@ -43,16 +88,29 @@ export function rooms(s, cfg, save, ready, begin, home) {
   }
   const players = () => names.filter(Boolean).length
   const description = () =>
-    mode === 1
-      ? 'Free for all. First to ' + K.GOAL + ' kills wins.'
-      : 'Survive five waves together. Friendly fire is off.'
+    mode === 3
+      ? 'Team deathmatch · 2–8 players · First team to ' + K.TEAM_GOAL + ' kills wins.'
+      : mode === 1
+        ? 'Free for all · 2–4 players · First to ' + K.GOAL + ' kills wins.'
+        : 'Co-op · 2–4 players · Survive five waves together. Friendly fire is off.'
   for (const [id, items] of [
     ['arena', maps],
     ['roomGun', guns],
   ])
     items.forEach(({ name }, i) => $(id).add(new Option(name, i)))
   function rules() {
-    mode = +$('rules').value
+    const next = +$('rules').value
+    if (connected && next !== 3 && names.slice(4).some(Boolean)) {
+      $('rules').value = mode
+      status('Slots 5–8 must be empty to switch to a four-player mode.')
+      return
+    }
+    if (connected && next !== mode) {
+      voice.close(false)
+      for (const l of links) l.voice = false
+      board.reset()
+    }
+    mode = next
     map = +$('arena').value
     level = cfg.level
     $('objective').textContent = description()
@@ -80,21 +138,36 @@ export function rooms(s, cfg, save, ready, begin, home) {
     connected = true
     clearTimeout(timeout)
     $('roomTitle').textContent = 'ROOM LOBBY'
+    voice.scope(mode === 3 ? teamNames[teams[me]] : 'Room')
     $('lobby').hidden = false
     $('hostRules').hidden = $('share').hidden = $('startMatch').hidden = !!me
     $('setup').hidden = $('connect').hidden = true
     $('startMatch').disabled = players() < 2
     $('backRoom').textContent = me ? 'Leave room' : 'Close room'
     $('objective').textContent =
-      (me ? maps[map].name + ' / ' + (mode === 1 ? 'Versus' : 'Co-op') + ' · ' : '') + description()
+      (me
+        ? maps[map].name +
+          ' / ' +
+          (mode === 3 ? teamNames[teams[me]] : mode === 1 ? 'Versus' : 'Co-op') +
+          ' · '
+        : '') + description()
     $('roster').replaceChildren()
-    for (let i = 0; i < K.MAX_PLAYERS; i++) {
+    $('roster').classList.toggle('squads', mode === 3)
+    for (let i = 0; i < capacity(); i++) {
       const row = document.createElement('div'),
         tag = document.createElement('span')
       row.textContent = names[i] || 'Open slot'
       if (i === me) row.className = 'local'
+      if (names[i] && mode === 3) row.dataset.team = teams[i]
       tag.textContent = names[i]
-        ? [i === me ? 'YOU' : '', i === 0 ? 'HOST' : '', guns[gunsById[i]].name].filter(Boolean).join(' / ')
+        ? [
+            mode === 3 ? teamNames[teams[i]] : '',
+            i === me ? 'YOU' : '',
+            i === 0 ? 'HOST' : '',
+            guns[gunsById[i]].name,
+          ]
+            .filter(Boolean)
+            .join(' / ')
         : '—'
       row.append(tag)
       $('roster').append(row)
@@ -110,12 +183,17 @@ export function rooms(s, cfg, save, ready, begin, home) {
     if (!panel.open) panel.showModal()
   }
   function sync(msg = '') {
+    if (!active) assignTeams()
     for (const l of links)
-      if (l.id > 0) send(l.c, { type: 'room', id: l.id, names, gunsById, mode, map, level, msg })
+      if (l.id > 0) send(l.c, { type: 'room', id: l.id, names, gunsById, teams, mode, map, level, msg })
     if (!active) lobby(msg)
+    routeVoice()
   }
   function stop() {
     connected = active = false
+    matchUI(false)
+    voice.close(false)
+    board.reset()
     clearTimeout(timeout)
     clearInterval(heartbeat)
     const old = peer
@@ -169,6 +247,8 @@ export function rooms(s, cfg, save, ready, begin, home) {
     if (!active) return
     active = false
     pending = null
+    matchUI(false)
+    board.final(names, me)
     home()
     lobby(message)
   }
@@ -177,6 +257,8 @@ export function rooms(s, cfg, save, ready, begin, home) {
     motion.clear()
     pending = null
     active = true
+    board.reset()
+    matchUI(true)
     panel.close()
     s.fill(0)
     s[K.ONLINE] = mode
@@ -186,12 +268,16 @@ export function rooms(s, cfg, save, ready, begin, home) {
       l.input = null
       l.taps = {}
     }
-    for (let i = 0; i < K.MAX_PLAYERS; i++)
+    const lanes = [0, 0]
+    for (let i = 0; i < capacity(); i++)
       if (names[i]) {
         const p = slot(i)
         s[p + K.ACTIVE] = 1
         s[p + K.GUN] = gunsById[i]
-        const yaw = mode === 2 ? 0 : [0, Math.PI, Math.PI / 2, -Math.PI / 2][i]
+        s[p + K.TEAM] = teams[i]
+        s[p + K.LANE] = lanes[teams[i]]++
+        const yaw =
+          mode === 3 ? teams[i] * Math.PI : mode === 2 ? 0 : [0, Math.PI, Math.PI / 2, -Math.PI / 2][i]
         s[p + K.AIM_X] = Math.sin(yaw)
         s[p + K.AIM_Z] = -Math.cos(yaw)
       }
@@ -199,6 +285,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
   }
   $('startMatch').onclick = () => {
     if (me || !connected || players() < 2 || active) return
+    sync()
     broadcast({ type: 'start' })
     launch()
   }
@@ -221,9 +308,14 @@ export function rooms(s, cfg, save, ready, begin, home) {
     if (!m || typeof m !== 'object') return
     if (m.type === 'ping') return
     if (!me) {
+      if (l.id > 0 && m.type === 'voice' && l.voice !== !!m.enabled) {
+        l.voice = !!m.enabled
+        routeVoice()
+        return
+      }
       if (l.id !== undefined || m.type !== 'join') return
       const i = names.indexOf(null)
-      if (active || i < 1) {
+      if (active || i < 1 || i >= capacity()) {
         send(l.c, { type: 'error', busy: active })
         setTimeout(() => l.c.close(), 500)
         return
@@ -236,11 +328,31 @@ export function rooms(s, cfg, save, ready, begin, home) {
     }
     if (m.type === 'error')
       return fail(m.busy ? 'Match in progress. Try again after the round.' : 'This room is full.')
+    if (m.type === 'channel' && connected) {
+      if (
+        Array.isArray(m.members) &&
+        m.members.length === K.MAX_PLAYERS &&
+        m.members.every(
+          (id) => id === null || (typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
+        )
+      ) {
+        voice.members(m.members, me)
+      }
+      return
+    }
+    if (m.type === 'stop' && active) {
+      finish('Opposing team disconnected.')
+      return
+    }
     if (m.type === 'room') {
       if (
         !valid(m.id, K.MAX_PLAYERS) ||
         !m.id ||
-        ![1, 2].includes(m.mode) ||
+        ![1, 2, 3].includes(m.mode) ||
+        !Array.isArray(m.teams) ||
+        m.teams.length !== K.MAX_PLAYERS ||
+        !m.teams.every((n) => valid(n, 2)) ||
+        (m.mode !== 3 && Array.isArray(m.names) && m.names.slice(4).some(Boolean)) ||
         !valid(m.map, maps.length) ||
         ![-1, 0, 1].includes(m.level) ||
         !Array.isArray(m.names) ||
@@ -252,6 +364,11 @@ export function rooms(s, cfg, save, ready, begin, home) {
         return fail('Incompatible room. Refresh the game.')
       me = m.id
       names = m.names.map(clean)
+      if (mode !== m.mode) {
+        voice.close(false)
+        board.reset()
+      }
+      teams = m.teams
       mode = m.mode
       map = m.map
       level = m.level
@@ -269,7 +386,10 @@ export function rooms(s, cfg, save, ready, begin, home) {
       const msg = names[l.id] + ' left the room.'
       names[l.id] = null
       s[slot(l.id) + K.ACTIVE] = 0
-      if (active && players() < 2) finish(msg)
+      if (active && (players() < 2 || (mode === 3 && !names.some((name, i) => name && teams[i] === 1)))) {
+        broadcast({ type: 'stop' })
+        finish(msg)
+      }
       sync(msg)
     }
     c.on('open', () => {
@@ -301,6 +421,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
     } catch {
       return fail('WebRTC unavailable. Try another browser.')
     }
+    voice.bind(client)
     timeout = setTimeout(() => fail('Could not connect. Check the link and try another network.'), 22000)
     client.on('open', () => {
       if (peer !== client) return
@@ -311,8 +432,11 @@ export function rooms(s, cfg, save, ready, begin, home) {
       if (me) {
         attach(client.connect(id, { serialization: 'raw', reliable: true }))
       } else {
-        names = [cfg.callsign || 'Host', null, null, null]
-        gunsById = [+$('roomGun').value, 0, 0, 0]
+        names = Array(K.MAX_PLAYERS).fill(null)
+        gunsById = Array(K.MAX_PLAYERS).fill(0)
+        names[0] = cfg.callsign || 'Host'
+        gunsById[0] = +$('roomGun').value
+        assignTeams()
         const base =
           location.protocol === 'file:'
             ? 'https://saeed-kasmani.github.io/dead-signal/'
@@ -321,6 +445,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
         lobby()
       }
       heartbeat = setInterval(() => {
+        voice.reconcile()
         for (const l of links) {
           if (
             performance.now() - l.last > 20000 ||
@@ -332,7 +457,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
       }, 2000)
     })
     client.on('connection', (c) => {
-      if (peer !== client || me || links.size >= 8) {
+      if (peer !== client || me || links.size >= K.MAX_PLAYERS + 2) {
         c.close()
         return
       }
@@ -388,10 +513,13 @@ export function rooms(s, cfg, save, ready, begin, home) {
       }
       motion.replay(me, predict)
     }
+    if (board.visible) board.render(names, me)
     return true
   }
   return {
     tick,
+    showBoard,
+    voice,
     leave,
     fail,
     get names() {
@@ -406,20 +534,23 @@ export function rooms(s, cfg, save, ready, begin, home) {
     result() {
       const winner = names[s[K.WINNER]]
       finish(
-        mode === 1
-          ? (winner || 'Player') +
+        mode === 3
+          ? teamNames[s[K.WINNER]] + ' wins · Atlas ' + s[K.TEAM_SCORE] + ' / Viper ' + s[K.TEAM_SCORE + 1]
+          : mode === 1
+            ? (winner || 'Player') +
               ' won · ' +
               names
                 .map((name, i) => (name ? name + ' ' + s[slot(i) + K.KILLS] : ''))
                 .filter(Boolean)
                 .join(' / ')
-          : (s[K.END] === 1 ? 'Area clear' : 'Squad down') +
+            : (s[K.END] === 1 ? 'Area clear' : 'Squad down') +
               ' · Wave ' +
               s[K.WAVE] +
               ' / 5 · ' +
               s[K.SCORE] +
               ' points',
       )
+      if (!me) sync($('roomStatus').textContent)
     },
     prepare() {
       view(s, me)

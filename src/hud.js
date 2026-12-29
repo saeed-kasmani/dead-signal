@@ -32,7 +32,7 @@ export function hud(canvas, s) {
     critical = s[K.RESULT] === 2
     if (killed)
       message(
-        s[K.ONLINE] === 1
+        s[K.ONLINE] === 1 || s[K.ONLINE] === 3
           ? 'PLAYER DOWN'
           : '+' +
               s[K.SHOT_SCORE] +
@@ -167,6 +167,9 @@ export function hud(canvas, s) {
         if (isBoss) text('COMMAND', bx + bar / 2, by - 6, 14, white, 'center')
       }
     }
+    const tdm = s[K.ONLINE] === 3
+    const side = s[K.PLAYERS + K.PLAYER_SIZE * s[K.SELF] + K.TEAM]
+    const friendly = (p) => s[K.ONLINE] === 2 || (tdm && side === s[p + K.TEAM])
     if (s[K.ONLINE]) {
       for (let i = 0; i < K.MAX_PLAYERS; i++) {
         const p = K.PLAYERS + i * K.PLAYER_SIZE
@@ -179,14 +182,19 @@ export function hud(canvas, s) {
         c.translate(rx + radius * Math.sin(angle), ry - radius * Math.cos(angle))
         c.rotate(Math.PI / 4)
         rect(-5, -5, 10, 10, dark)
-        rect(-3.5, -3.5, 7, 7, s[K.ONLINE] === 1 ? red : '#5eefe7')
+        rect(-3.5, -3.5, 7, 7, friendly(p) ? '#5eefe7' : red)
         c.restore()
       }
     }
     rect(x - 105, 25, 210, 46, dark)
     rect(x - 105, 25, 4, 46, red)
-    const versus = s[K.ONLINE] === 1
-    if (versus) {
+    const versus = s[K.ONLINE] === 1 || tdm
+    if (tdm) {
+      text('ATLAS  ' + s[K.TEAM_SCORE], x - 94, 54, 18, '#61e3ee')
+      text('/ ' + K.TEAM_GOAL, x, 54, 13, white, 'center', 'Plex')
+      text(s[K.TEAM_SCORE + 1] + '  VIPER', x + 94, 54, 18, '#ff956f', 'right')
+      text('YOU   /   ' + (side ? 'VIPER' : 'ATLAS'), x, 89, 16, white, 'center')
+    } else if (versus) {
       text('VERSUS', x - 88, 54, 21)
       text('FIRST TO ' + K.GOAL, x + 88, 53, 14, white, 'right', 'Plex')
     } else {
@@ -203,19 +211,21 @@ export function hud(canvas, s) {
         if (!s[p + K.ACTIVE]) continue
         const self = i === s[K.SELF],
           color = self ? gold : versus ? white : '#5eefe7'
-        rect(w - 222, top, 196, 26, dark)
-        text((self ? 'YOU' : names[i] || 'Player').toUpperCase(), w - 211, top + 18, 16, color)
-        text(
-          versus ? s[p + K.KILLS] + ' K' : s[p + K.HP] + ' HP',
-          w - 37,
-          top + 18,
-          14,
-          color,
-          'right',
-          'Plex',
-        )
-        top += 27
-        if (!versus && !self && s[p + K.HP]) {
+        if (!tdm || self) {
+          rect(w - 222, top, 196, 26, dark)
+          text((self ? 'YOU' : names[i] || 'Player').toUpperCase(), w - 211, top + 18, 16, color)
+          text(
+            versus ? s[p + K.KILLS] + ' K' : s[p + K.HP] + ' HP',
+            w - 37,
+            top + 18,
+            14,
+            color,
+            'right',
+            'Plex',
+          )
+          top += 27
+        }
+        if (friendly(p) && !self && s[p + K.HP]) {
           const v = new Vector3(s[p], s[p + K.EYE] + 0.56, s[p + 1]).project(camera)
           if (v.z < 1 && v.z > 0) text(names[i], x + v.x * x, y - v.y * y, 16, color, 'center')
         }

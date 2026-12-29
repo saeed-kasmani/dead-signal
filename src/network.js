@@ -6,6 +6,7 @@ const ranges = [
   [K.WAVE, K.KILLS],
   [K.BREAK_TIME, K.INVULN],
   [K.WINNER, K.WINNER + 1],
+  [K.TEAM_SCORE, K.TEAM_SCORE + 2],
   [K.ENEMIES, K.BOLTS + 32 * 8],
   [K.SUPPLY, K.AVATARS + K.MAX_PLAYERS * K.STRIDE],
   [K.PLAYERS, slot(K.MAX_PLAYERS)],

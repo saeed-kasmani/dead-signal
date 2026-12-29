@@ -358,7 +358,11 @@ function match(mode, map = 0, count = 2) {
   for (let i = 0; i < count; i++) {
     const p = host + i * K.PLAYER_SIZE
     s[p + K.ACTIVE] = 1
-    s[p + K.AIM_Z] = i === 1 && mode === 1 ? 1 : -1
+    if (mode === 3) {
+      s[p + K.TEAM] = i % 2
+      s[p + K.LANE] = Math.floor(i / 2)
+    }
+    s[p + K.AIM_Z] = (i === 1 && mode === 1) || (mode === 3 && i % 2) ? 1 : -1
   }
   step(1)
 }
@@ -442,3 +446,57 @@ assert.equal(s[host + K.KILLS], 0)
 assert.equal(s[K.END], 1, 'guest can win for the team')
 assert.equal(s[K.SCORE], 365)
 console.log('Local movement prediction and shared co-op victory passed.')
+
+const player = (i) => host + i * K.PLAYER_SIZE
+for (let map = 0; map < 3; map++) {
+  match(3, map, 8)
+  assert.equal(s[K.WAVE], 0)
+  const positions = new Set()
+  for (let i = 0; i < 8; i++) {
+    const p = player(i)
+    const x = s[p + K.PX],
+      z = s[p + K.PZ]
+    positions.add(x + ' ' + z)
+    for (let j = 0; j < K.BOXES; j++) {
+      const b = K.COVER + 5 * j
+      assert.ok(
+        Math.abs(x - s[b]) >= s[b + 2] + 0.38 || Math.abs(z - s[b + 1]) >= s[b + 3] + 0.38,
+        'spawn clear',
+      )
+    }
+  }
+  assert.equal(positions.size, 8)
+}
+function setupAssist() {
+  match(3, 0, 8)
+  // Two allies line up with an enemy and shoot past one another.
+  s[player(6) + K.PX] = 0
+  s[player(6) + K.PZ] = 10
+  s[player(6) + K.SHIELD] = s[guest + K.SHIELD] = 0
+  s[K.TRIGGER] = 1
+  step()
+  assert.equal(s[player(6) + K.HP], 100)
+  assert.equal(s[guest + K.HP], 10)
+  s[K.TRIGGER] = 0
+  s[player(6) + K.TRIGGER] = 1
+}
+setupAssist()
+s[K.TEAM_SCORE] = K.TEAM_GOAL - 1
+step()
+assert.equal(s[K.END], 1)
+assert.equal(s[K.WINNER], 0)
+assert.equal(s[K.TEAM_SCORE], K.TEAM_GOAL)
+assert.equal(s[host + K.ASSISTS], 1)
+assert.equal(s[guest + K.DEATHS], 1)
+assert.equal(s[player(6) + K.KILLS], 1)
+assert.equal(s[player(6) + K.ASSISTS], 0)
+setupAssist()
+s[K.ELAPSED] += 9
+step()
+assert.equal(s[host + K.ASSISTS], 0)
+s[player(6) + K.TRIGGER] = 0
+for (let tick = 0; tick < 185; tick++) step()
+assert.equal(s[guest + K.HP], 100)
+assert.equal(s[guest + K.DEATHS], 1)
+assert.equal(s[K.TEAM_SCORE], 1)
+console.log('Eight spawns per map, team damage protection, K/D/A, assist expiry and victory passed.')
