@@ -1,0 +1,395 @@
+namespace arena;
+
+priv fn smaller(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+priv fn larger(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+priv fn clamp(v: f64, limit: f64) -> f64 { smaller(limit, larger(-limit, v)) }
+priv fn sq(a: f64) -> f64 { a * a }
+priv fn tick(a: f64) -> f64 { larger(0.0, a - DT) }
+
+// Shared by movement, shot occlusion, drone flight and the renderer.
+// Each record is center x,z, half width, half depth, height.
+priv fn cover(mut s: [f64], i: u64, x: f64, z: f64, w: f64, d: f64, h: f64) {
+    let b = COVER + i * 5
+    s[b] = x
+    s[b+1] = z
+    s[b+2] = w
+    s[b+3] = d
+    s[b+4] = h
+}
+
+priv fn reset(mut s: [f64]) {
+    s[HP] = 100.0
+    s[PZ] = 12.0
+    s[EYE] = 1.65
+    s[MAG] = 30.0
+    s[SIDE] = 12.0
+    s[STOCK] = 120.0
+    s[SMG_MAG] = 40.0
+    s[PUMP_MAG] = 6.0
+    s[DMR_MAG] = 10.0
+    s[SMG_AMMO] = 160.0
+    s[PUMP_AMMO] = 24.0
+    s[DMR_AMMO] = 40.0
+    cover(mut s, 0, -7.5, 6.0, 3.1, 1.3, 2.6)
+    cover(mut s, 1, 8.5, 5.0, 1.3, 3.1, 2.6)
+    cover(mut s, 2, 4.0, -6.0, 3.1, 1.3, 2.6)
+    cover(mut s, 3, -10.0, -8.5, 1.3, 3.1, 2.6)
+    cover(mut s, 4, -3.0, -2.0, 1.25, 1.25, 2.5)
+    cover(mut s, 5, 3.9, 8.0, 1.0, 1.0, 1.25)
+    cover(mut s, 6, -12.5, -0.5, 1.0, 1.0, 1.25)
+    cover(mut s, 7, 11.5, -10.0, 1.0, 1.0, 2.0)
+    cover(mut s, 8, -2.0, -12.0, 1.8, 0.5, 1.2)
+    cover(mut s, 9, -10.0, 12.0, 1.8, 0.5, 1.2)
+    cover(mut s, 10, 12.0, -1.0, 1.8, 0.5, 1.2)
+    cover(mut s, 11, 1.0, 2.0, 1.8, 0.5, 1.2)
+    if s[MAP_ID] == 1.0 { sunfall(mut s) }
+    if s[MAP_ID] == 2.0 { frost(mut s) }
+    district(mut s)
+    for i in 0..4u64 {
+        let p = SUPPLY + 3*i
+        s[p] = if i == 0 || i == 3 { -14.0 } else { 14.0 }
+        s[p+1] = if i < 2 { 9.0 } else { -6.0 }
+    }
+}
+
+priv fn inside(s: [f64], x: f64, y: f64, z: f64, r: f64) -> bool {
+    for i in 0..BOXES {
+        let b = COVER + i * 5
+        if y < s[b+4] && sq(x-s[b]) < sq(s[b+2]+r) && sq(z-s[b+1]) < sq(s[b+3]+r) { return true }
+    }
+    false
+}
+
+priv fn move_player(mut s: [f64]) {
+    let old_x = s[PX]
+    let old_z = s[PZ]
+    let x = s[AIM_X]
+    let z = s[AIM_Z]
+    let speed = if s[CROUCH] > 0.0 { 2.5 } else if s[ADS] > 0.0 { 3.5 } else if s[SPRINT] > 0.0 { 9.2 } else { 5.9 }
+    let scale = speed*DT / (larger(1.0, sq(s[WALK])+sq(s[STRAFE])) * (x*x+z*z)).sqrt()
+    let nx = clamp(s[PX] + (x*s[WALK]-z*s[STRAFE])*scale, LIMIT-0.45)
+    let nz = clamp(s[PZ] + (z*s[WALK]+x*s[STRAFE])*scale, LIMIT-0.45)
+    // Keep a landed foot above the collision plane despite f64 rounding.
+    let foot = s[EYE]-1.65+s[LOWER]+0.000001
+    if !inside(s,nx,foot,s[PZ],0.38) { s[PX] = nx }
+    if !inside(s,s[PX],foot,nz,0.38) { s[PZ] = nz }
+    let travel = dist(old_x,old_z,s[PX],s[PZ])
+    s[PACE] = travel/DT
+    if s[VY] == 0.0 { s[TRAVEL] += travel }
+    let floor = 0.0
+    for i in 0..BOXES {
+        let b = COVER + i * 5
+        if sq(s[PX]-s[b]) < sq(s[b+2]+0.38) && sq(s[PZ]-s[b+1]) < sq(s[b+3]+0.38) { floor = s[b+4] }
+    }
+    let previous = s[LOWER]
+    s[LOWER] += clamp(0.72*s[CROUCH]-previous,DT*4.0)
+    s[EYE] += previous-s[LOWER]
+    floor -= s[LOWER]
+    if s[JUMP] > 0.0 && foot <= floor+0.001 { s[VY] = 7.6 }
+    s[VY] -= 18.0*DT
+    s[EYE] = larger(floor+1.65,s[EYE]+s[VY]*DT)
+    if s[EYE] <= floor+1.65 { s[VY] = 0.0 }
+    if s[EYE] > 3.16 {
+        for i in BOXES..SOLIDS {
+            let b = COVER+5*i
+            if sq(s[b]-s[PX]) < sq(s[b+2]+0.27) && sq(s[b+1]-s[PZ]) < sq(s[b+3]+0.27) && s[EYE] > ceiling(i)-0.24 {
+                s[EYE] = ceiling(i)-0.24
+                s[VY] = smaller(s[VY],0.0)
+            }
+        }
+    }
+    s[PICKUP] = 0.0
+    for i in 0..4u64 {
+        let p = SUPPLY + i*3
+        s[p+2] = tick(s[p+2])
+        if s[p+2] > 0.0 || sq(s[p]-s[PX])+sq(s[p+1]-s[PZ]) > 2.25 { continue }
+        if i%2 == 0 && s[HP] < 100.0 {
+            s[HP] = smaller(100.0,s[HP]+35.0)
+            s[PICKUP] = 1.0
+            s[p+2] = 24.0
+        } else if i%2 == 1 && (s[STOCK] < 180.0 || s[SMG_AMMO] < 210.0 || s[PUMP_AMMO] < 36.0 || s[DMR_AMMO] < 60.0) {
+            restock(mut s,1.0)
+            s[PICKUP] = 2.0
+            s[p+2] = 18.0
+        }
+    }
+}
+
+// Slab intersections give the nearest solid distance along the sight line.
+priv fn inverse(d: f64) -> f64 { if sq(d) < 0.0000000001 { 100000.0 } else { 1.0/d } }
+
+priv fn obstruction(s: [f64], x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64) -> f64 {
+    let ax = inverse(dx)
+    let ay = inverse(dy)
+    let az = inverse(dz)
+    let distance = 80.0
+    if dy < 0.0 { distance = smaller(distance, -y*ay) }
+    if dx > 0.0 { distance = smaller(distance,(LIMIT-x)*ax) }
+    if dx < 0.0 { distance = smaller(distance,(-LIMIT-x)*ax) }
+    if dz > 0.0 { distance = smaller(distance,(LIMIT-z)*az) }
+    if dz < 0.0 { distance = smaller(distance,(-LIMIT-z)*az) }
+    for i in 0..SOLIDS {
+        let b = COVER + i*5
+        let x1 = (s[b]-s[b+2]-x)*ax
+        let x2 = (s[b]+s[b+2]-x)*ax
+        let z1 = (s[b+1]-s[b+3]-z)*az
+        let z2 = (s[b+1]+s[b+3]-z)*az
+        let y1 = (ceiling(i)-y)*ay
+        let y2 = (s[b+4]-y)*ay
+        let near = larger(larger(smaller(x1,x2),smaller(z1,z2)),smaller(y1,y2))
+        let far = smaller(smaller(larger(x1,x2),larger(z1,z2)),larger(y1,y2))
+        if near > 0.0 && near <= far { distance = smaller(distance,near) }
+    }
+    distance
+}
+
+// Drone fields: position, health, class, attack timer, radius, strafe,
+// max health, hit flash. The armored command unit arrives in wave five.
+priv fn spawn(mut s: [f64]) {
+    let n = (s[WAVE]+3.0-s[TO_SPAWN]).to_u64()
+    let a = ENEMIES + n*STRIDE
+    let side = (n + s[WAVE].to_u64()*2 + 6)%8
+    let x: [f64; 8] = [-0.08,0.62,-0.84,1.0,-1.0,0.65,-0.52,0.9]
+    let z: [f64; 8] = [-1.0,-0.9,-0.68,0.12,0.32,1.0,1.0,-0.52]
+    let boss = s[WAVE] == 5.0 && n == 0
+    let heavy = s[WAVE] >= 3.0 && n%3 == 1
+    let fast = s[WAVE] >= 2.0 && n%2 == 0
+    let hp = if boss { 740.0 } else if heavy { 165.0 } else if fast { 48.0 } else { 72.0 }
+    s[a] = x[side]*15.0
+    s[a+1] = 3.6 + (n%3).to_f64()*0.62
+    s[a+2] = z[side]*15.0
+    if sq(s[PX]-s[a])+sq(s[PZ]-s[a+2]) < 64.0 {
+        s[a] *= -1.0
+        s[a+2] *= -1.0
+    }
+    s[a+3] = hp
+    s[a+4] = if boss { 3.0 } else if heavy { 2.0 } else if fast { 1.0 } else { 0.0 }
+    s[a+5] = 2.3 + (n%4).to_f64()*0.31
+    s[a+6] = if boss { 1.68 } else if heavy { 1.08 } else if fast { 0.64 } else { 0.86 }
+    s[a+7] = if n%2 == 0 { 1.0 } else { -1.0 }
+    s[a+8] = hp
+    s[a+9] = 0.0
+    // Each assault includes a drone and a ground team. Later waves add
+    // a second air unit, leaving 21 infantry and 9 drones across five waves.
+    if n != 0 && !(s[WAVE] >= 2.0 && n == 4) {
+        let t = TACTICS+n*RECORD
+        for j in 0..RECORD { s[t+j] = 0.0 }
+        let entry_x: [f64; 8] = [0.0,-1.85,3.65,-6.3,14.0,-14.0,15.0,-6.5]
+        let entry_z: [f64; 8] = [-16.0,4.65,0.35,-3.8,13.0,14.5,-13.0,-15.0]
+        let index = if s[WAVE] == 1.0 { n } else { side }
+        s[a] = entry_x[index]
+        s[a+2] = entry_z[index]
+        if inside(s,s[a],0.0,s[a+2],0.4) || dist(s[a],s[a+2],s[PX],s[PZ]) < 6.0 {
+            s[a] = -s[a]
+            s[a+2] = if s[PZ] > 0.0 { -16.0 } else { 16.0 }
+        }
+        if inside(s,s[a],0.0,s[a+2],0.4) {
+            s[a] = if s[PX] > 0.0 { -26.0 } else { 26.0 }
+            s[a+2] = if s[PZ] > 0.0 { -26.0 } else { 26.0 }
+        }
+        s[a+1] = 1.53
+        s[a+3] = 72.0
+        s[a+4] = SOLDIER
+        s[a+6] = 0.35
+        s[a+8] = 72.0
+    }
+    s[TO_SPAWN] -= 1.0
+    s[SPAWN_TIMER] = if n == 0 { 0.016 } else if n == 1 { 0.65 } else { 1.45 }
+}
+
+priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
+    let distance = obstruction(s,s[PX],s[EYE],s[PZ],dx,dy,dz)
+    let target = 0u64
+    let critical = false
+    for i in 0..SLOTS {
+        let a = ENEMIES+i*STRIDE
+        if s[a+3] <= 0.0 { continue }
+        let x = s[a]-s[PX]
+        let y = s[a+1]-s[EYE]
+        let z = s[a+2]-s[PZ]
+        if s[a+4] == SOLDIER {
+            // The head, torso and legs follow the stance. Test each against
+            // solid geometry first so the player cannot hit a hidden target.
+            for j in 0..5u64 {
+                let h = if j == 0 { s[a+1]+0.17 } else { (s[a+1]-0.14)*(1.0-(j-1).to_f64()*0.27) }
+                let radius = if j == 0 { 0.198 } else if j <= 2 { 0.316 } else { 0.26 }
+                let v = h-s[EYE]
+                let along = x*dx+v*dy+z*dz
+                let delta = sq(radius)-(x*x+v*v+z*z-along*along)
+                if along <= 0.0 || delta < 0.0 { continue }
+                let entry = along-delta.sqrt()
+                if entry < distance {
+                    distance = entry
+                    target = a
+                    critical = j == 0
+                }
+            }
+            continue
+        }
+        let along = x*dx+y*dy+z*dz
+        let offset = x*x+y*y+z*z-along*along
+        let radius = sq(s[a+6])
+        if along <= 0.0 || offset > radius { continue }
+        let entry = along-(radius-offset).sqrt()
+        if entry < distance {
+            distance = entry
+            target = a
+            critical = offset < radius*0.14
+        }
+    }
+    if first { s[IMPACT] = distance }
+    if target == 0 { return }
+    let power = if s[GUN] == 3.0 { damage*smaller(1.0,11.0/larger(1.0,distance)) } else { damage }
+    s[target+3] -= if critical && s[target+4] == SOLDIER && s[GUN] != 3.0 { 90.0 } else if critical { power*1.75 } else { power }
+    let result = if s[target+3] <= 0.0 { 3.0 } else if critical { 2.0 } else { 1.0 }
+    if result > s[RESULT] {
+        s[TARGET] = target.to_f64()
+        s[RESULT] = result
+        s[IMPACT] = distance
+    }
+    s[target+9] = 0.085
+    if s[target+3] <= 0.0 {
+        s[LEFT] -= 1.0
+        s[KILLS] += 1.0
+        s[SCORE] += 100.0 + s[target+4]*50.0
+    }
+    if critical { s[SCORE] += 15.0 }
+}
+
+// Each bolt stores position, velocity, life and damage.
+priv fn launch(mut s: [f64], a: u64, x: f64, y: f64, z: f64) {
+    let rifle = s[a+4] == SOLDIER
+    let velocity = if rifle { 38.0 } else { 8.0+s[WAVE]*0.55+s[LEVEL]*1.7 }
+    let speed = velocity/larger(0.01,(x*x+y*y+z*z).sqrt())
+    for i in 0..32u64 {
+        let p = BOLTS+i*8
+        if s[p+6] > 0.0 { continue }
+        s[p] = s[a]
+        s[p+1] = s[a+1]
+        s[p+2] = s[a+2]
+        s[p+3] = x*speed
+        s[p+4] = y*speed
+        s[p+5] = z*speed
+        s[p+6] = 5.0
+        s[ROUND_KIND+i] = if rifle { 1.0 } else { 0.0 }
+        s[p+7] = (if rifle { 8.0 } else if s[a+4] >= 2.0 { 15.0 } else { 9.0 }) + s[LEVEL]*3.0
+        return
+    }
+}
+
+priv fn attack(mut s: [f64], a: u64) {
+    let x = s[PX]-s[a]
+    let z = s[PZ]-s[a+2]
+    let y = s[EYE]-s[a+1]-0.25
+    let d = larger(0.01,(x*x+z*z).sqrt())
+    let fast = s[a+4] == 1.0
+    let boss = s[a+4] == 3.0
+    let blocked = obstruction(s,s[a],s[a+1],s[a+2],x,y,z) < 1.0
+    let goal = if blocked { 1.0 } else if fast { 5.0 } else { 10.0 }
+    let speed = if fast { 5.6 } else if boss { 2.45 } else { 3.3 }
+    let approach = clamp((d-goal)*0.5,1.0)*speed
+    let lateral = if d > goal+2.0 { 0.0 } else { s[a+7]*speed*0.55 }
+    let nx = clamp(s[a]+(x*approach-z*lateral)*DT/d,LIMIT-2.0)
+    let nz = clamp(s[a+2]+(z*approach+x*lateral)*DT/d,LIMIT-2.0)
+    let r = s[a+6]*0.65
+    let station = false
+    if s[INDOORS] > 0.0 {
+        // Watch a doorway instead of hovering on the other side of a ceiling.
+        for j in 0..4u64 {
+            let b = COVER+(BOXES+j*4)*5
+            if sq(s[b]-s[PX]) >= sq(s[b+2]) || sq(s[b+1]-s[PZ]) >= sq(s[b+3]) { continue }
+            let m = ROOMS+j*4
+            let side = if a == ENEMIES { 1.0 } else { -1.0 }
+            let tx = s[b]+7.3*side*s[m+3]
+            let tz = s[b+1]+7.3*side*s[m+2]
+            let remaining = dist(s[a],s[a+2],tx,tz)
+            let factor = smaller(1.0,speed*DT/larger(remaining,0.001))
+            nx = s[a]+(tx-s[a])*factor
+            nz = s[a+2]+(tz-s[a+2])*factor
+            station = remaining < 1.35
+        }
+    }
+    let roof = over_roof(s,nx,nz,r+0.18)
+    let above = blocked || inside(s,nx,0.0,nz,r+0.25)
+    let alt = if roof || over_roof(s,s[a],s[a+2],r+0.18) { 6.4 } else if station { 2.42 } else if boss { 4.8 } else if above { 3.9 } else if fast { 2.0 } else { 2.75 }
+    s[a+1] += clamp(alt-s[a+1],1.0)*DT*2.4
+    if (!roof || s[a+1] > 4.74+r) && !inside(s,nx,s[a+1]-r,nz,r) {
+        s[a] = nx
+        s[a+2] = nz
+    }
+    s[a+9] = tick(s[a+9])
+    s[a+5] = tick(s[a+5])
+    if s[a+5] == 0.0 && !blocked && d < 23.0 {
+        launch(mut s,a,x,y,z)
+        s[a+5] = (if boss { 1.18 } else if fast { 2.0 } else { 3.25 }) - s[LEVEL]*0.32
+        s[a+7] *= -1.0
+    }
+}
+
+priv fn projectiles(mut s: [f64]) {
+    s[INVULN] = tick(s[INVULN])
+    for i in 0..32u64 {
+        let p = BOLTS+i*8
+        if s[p+6] <= 0.0 { continue }
+        // Sweep bullets and bolts against walls, lintels and roof slabs.
+        if obstruction(s,s[p],s[p+1],s[p+2],s[p+3]*DT,s[p+4]*DT,s[p+5]*DT) <= 1.0 {
+            s[p+6] = 0.0
+            continue
+        }
+        s[p] += s[p+3]*DT
+        s[p+1] += s[p+4]*DT
+        s[p+2] += s[p+5]*DT
+        s[p+6] = tick(s[p+6])
+        let x = s[p]
+        let y = s[p+1]
+        let z = s[p+2]
+        if y < 0.0 || x*x > sq(LIMIT) || z*z > sq(LIMIT) || inside(s,x,y,z,0.08) {
+            s[p+6] = 0.0
+        } else if sq(x-s[PX])+sq(z-s[PZ]) < 0.36 && y < s[EYE]+0.19 && y > s[EYE]+s[LOWER]-1.65 {
+            s[p+6] = 0.0
+            if s[INVULN] == 0.0 {
+                s[HP] = larger(0.0,s[HP]-s[p+7])
+                s[INVULN] = 0.42
+                s[DMG_X] = -s[p+3]
+                s[DMG_Z] = -s[p+5]
+            }
+        }
+    }
+}
+
+@export("step")
+pub fn step(mut s: [f64], init: f64) {
+    if init > 0.0 { reset(mut s) }
+    if s[END] != 0.0 { return }
+    s[ELAPSED] += DT
+    s[BREAK_TIME] = tick(s[BREAK_TIME])
+    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
+        s[WAVE] += 1.0
+        s[LEFT] = s[WAVE]+3.0
+        s[TO_SPAWN] = s[LEFT]
+        s[SPAWN_TIMER] = 0.0
+    }
+    s[SPAWN_TIMER] = tick(s[SPAWN_TIMER])
+    if s[TO_SPAWN] > 0.0 && s[SPAWN_TIMER] == 0.0 { spawn(mut s) }
+    move_player(mut s)
+    s[INDOORS] = if indoors(s,s[PX],s[PZ]) { 1.0 } else { 0.0 }
+    weapons(mut s)
+    for i in 0..SLOTS {
+        let a = ENEMIES+i*STRIDE
+        if s[a+3] <= 0.0 { continue }
+        if s[a+4] == SOLDIER { infantry(mut s,a,i) } else { attack(mut s,a) }
+    }
+    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
+        for i in 0..32u64 { s[BOLTS+i*8+6] = 0.0 }
+        s[SCORE] += 250.0
+        if s[WAVE] == 5.0 {
+            s[END] = 1.0
+            return
+        }
+        s[BREAK_TIME] = 5.0
+        s[HP] = smaller(100.0,s[HP]+20.0)
+        restock(mut s,0.75)
+    }
+    projectiles(mut s)
+    if s[HP] == 0.0 { s[END] = -1.0 }
+}

@@ -1,0 +1,81 @@
+namespace arena;
+
+// Inventory order matches the number keys: rifle, pistol, SMG, pump, marksman.
+priv fn magazine(id: u64) -> u64 {
+    let slots = [MAG,SIDE,SMG_MAG,PUMP_MAG,DMR_MAG]
+    slots[id]
+}
+
+priv fn reserve(id: u64) -> u64 {
+    let slots = [STOCK,STOCK,SMG_AMMO,PUMP_AMMO,DMR_AMMO]
+    slots[id]
+}
+
+priv fn restock(mut s: [f64], scale: f64) {
+    s[STOCK] = smaller(180.0,s[STOCK]+60.0*scale)
+    s[SMG_AMMO] = smaller(210.0,s[SMG_AMMO]+80.0*scale)
+    s[PUMP_AMMO] = smaller(36.0,s[PUMP_AMMO]+12.0*scale)
+    s[DMR_AMMO] = smaller(60.0,s[DMR_AMMO]+20.0*scale)
+}
+
+priv fn weapons(mut s: [f64]) {
+    s[COOLDOWN] = tick(s[COOLDOWN])
+    if s[SELECT] >= 1.0 && s[SELECT] <= 5.0 && s[GUN] != s[SELECT]-1.0 {
+        s[GUN] = s[SELECT]-1.0
+        s[RELOAD] = 0.0
+        s[COOLDOWN] = 0.34
+    }
+    let id = s[GUN].to_u64()
+    let index = magazine(id)
+    let stock = reserve(id)
+    let sizes: [f64; 5] = [30.0,12.0,40.0,6.0,10.0]
+    let times: [f64; 5] = [1.55,1.12,1.38,2.25,1.89]
+    let intervals: [f64; 5] = [0.098,0.23,0.065,0.78,0.49]
+    let size = sizes[id]
+    s[RELOAD_LENGTH] = times[id]
+    if s[RELOAD] > 0.0 {
+        s[RELOAD] = tick(s[RELOAD])
+        if s[RELOAD] == 0.0 {
+            if id == 1 { s[index] = size } else {
+                let rounds = smaller(size-s[index],s[stock])
+                s[stock] -= rounds
+                s[index] += rounds
+            }
+        }
+        return
+    }
+    if (s[LOAD] > 0.0 || s[index] == 0.0) && s[index] < size && (id == 1 || s[stock] > 0.0) {
+        s[RELOAD] = times[id]
+    } else if s[TRIGGER] > 0.0 && s[COOLDOWN] == 0.0 && s[index] > 0.0 {
+        s[index] -= 1.0
+        s[COOLDOWN] = intervals[id]
+        fire(mut s)
+    }
+}
+
+priv fn fire(mut s: [f64]) {
+    let x = s[AIM_X]
+    let y = s[AIM_Y]
+    let z = s[AIM_Z]
+    let id = s[GUN].to_u64()
+    let damage: [f64; 5] = [24.0,38.0,18.0,17.0,84.0]
+    let before = s[SCORE]
+    s[SHOTS] += 1.0
+    s[RESULT] = 0.0
+    // Resolve every pellet independently, including obstruction and falloff.
+    // Accuracy counts trigger pulls, even if more than one pellet hits.
+    let count = if id == 3 { 9u64 } else { 1u64 }
+    let horizontal = larger(0.001,(x*x+z*z).sqrt())
+    let u: [f64; 9] = [0.0,0.53,-0.56,0.24,-0.18,0.79,-0.9,0.5,-0.74]
+    let v: [f64; 9] = [0.0,0.12,0.15,-0.47,0.58,0.61,-0.4,-0.85,0.66]
+    let width = if s[ADS] > 0.0 { 0.047 } else { 0.064 }
+    for i in 0..count {
+        let dx = x-(z*u[i]+x*y*v[i])*width/horizontal
+        let dy = y+horizontal*v[i]*width
+        let dz = z+(x*u[i]-z*y*v[i])*width/horizontal
+        let length = (dx*dx+dy*dy+dz*dz).sqrt()
+        ray(mut s,dx/length,dy/length,dz/length,damage[id],i == 0)
+    }
+    if s[RESULT] > 0.0 { s[HITS] += 1.0 }
+    s[SHOT_SCORE] = s[SCORE]-before
+}

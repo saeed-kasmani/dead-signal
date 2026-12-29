@@ -1,0 +1,496 @@
+import { infantryReady } from './infantry.js'
+import { loadout } from './loadout.js'
+import { guns } from './catalog.js'
+import { createScene } from './scene.js'
+import { hud, pad } from './hud.js'
+import { audio } from './sound.js'
+import binary from '../assets/arena.wasm'
+import art from '../assets/relay.png'
+import anton from '@fontsource/anton/files/anton-latin-400-normal.woff2'
+import barlow from '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2'
+import plex from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2'
+const $ = (id) => document.getElementById(id)
+const K = STATE_OFFSETS
+for (let [family, url, weight] of [
+  ['Anton', anton, '400'],
+  ['Barlow', barlow, '700'],
+  ['Plex', plex, '400'],
+]) {
+  const font = new FontFace(family, 'url(' + url + ')', { weight })
+  document.fonts.add(font)
+  font.load()
+}
+$('art').style.backgroundImage = 'url(' + art + ')'
+const wasm = new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+const ptr = wasm.blood_alloc(K.STATE_SIZE * 8, 8)
+const s = new Float64Array(wasm.memory.buffer, ptr, K.STATE_SIZE)
+// A soldier must never be rendered or allowed to fire before the
+// skinned mesh and its embedded textures are ready.
+$('deploy').disabled = $('launch').disabled = true
+infantryReady
+  .then(() => {
+    $('deploy').disabled = $('launch').disabled = false
+  })
+  .catch((error) => {
+    $('error').hidden = false
+    $('error').textContent = 'Could not load soldier model. ' + error.message
+  })
+const canvas = $('world'),
+  menu = $('menu'),
+  layer = hud($('hud'), s)
+let cfg = {
+  map: 0,
+  gun: 0,
+  level: 0,
+  sens: 100,
+  fov: 71,
+  gain: 55,
+  motion: true,
+  invert: false,
+  mute: false,
+  best: 0,
+}
+const key = 'dead-signal.v1'
+try {
+  Object.assign(cfg, JSON.parse(localStorage.getItem(key)))
+} catch {}
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(cfg))
+  } catch {}
+}
+const sound = audio(cfg)
+let mode = 'home',
+  scene = null,
+  yaw = 0,
+  pitch = 0,
+  prev = 0,
+  acc = 0,
+  panel = false
+let keys = new Set(),
+  trigger = false,
+  aim = false,
+  pressed = false,
+  drag = false
+const coarse = matchMedia('(pointer:coarse)').matches
+const buttons = []
+const fingers = new Map()
+let joyX = 0,
+  joyY = 0
+function resize() {
+  scene?.resize()
+  layer.resize()
+  const el = $('embers')
+  el.width = innerWidth
+  el.height = innerHeight
+  const w = innerWidth,
+    h = innerHeight
+  buttons.splice(
+    0,
+    buttons.length,
+    { x: 88, y: h - 138, r: 52, label: 'MOVE' },
+    { x: w - 77, y: h - 147, r: 41, label: 'FIRE' },
+    { x: w - 158, y: h - 130, r: 27, label: 'ADS' },
+    { x: w - 61, y: h - 224, r: 27, label: 'LOAD' },
+    { x: w - 135, y: h - 202, r: 27, label: 'SWAP' },
+    { x: w - 211, y: h - 185, r: 26, label: 'JUMP' },
+    { x: 183, y: h - 121, r: 26, label: 'DUCK' },
+    { x: w - 40, y: 84, r: 22, label: 'II' },
+  )
+}
+resize()
+addEventListener('resize', resize)
+function action(id, name, title) {
+  $(id).title = title
+  $(id).setAttribute('aria-label', title)
+  $(id)
+    .querySelector('use')
+    .setAttribute('href', '#' + name)
+}
+function volume() {
+  action('volume', cfg.mute ? 'muted' : 'sound', cfg.mute ? 'Unmute' : 'Mute')
+}
+volume()
+$('volume').onclick = () => {
+  cfg.mute = !cfg.mute
+  volume()
+  save()
+  sound.start()
+  sound.click()
+}
+$('full').hidden = !document.fullscreenEnabled
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {}
+}
+document.addEventListener('fullscreenchange', () =>
+  action(
+    'full',
+    document.fullscreenElement ? 'shrink' : 'expand',
+    document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen',
+  ),
+)
+for (const id of ['sens', 'level', 'gain', 'motion', 'fov', 'invert']) {
+  const input = $(id),
+    check = input.type === 'checkbox'
+  if (check) input.checked = cfg[id]
+  else input.value = cfg[id]
+  function update() {
+    cfg[id] = check ? input.checked : Number(input.value)
+    if (input.type === 'range') input.nextElementSibling.textContent = cfg[id] + (id === 'fov' ? '°' : '%')
+  }
+  input.oninput = () => {
+    update()
+    save()
+    if (id === 'gain') {
+      sound.start()
+      sound.click()
+    }
+  }
+  update()
+}
+const controls = coarse
+  ? [
+      ['Move', 'Left pad'],
+      ['Look around', 'Drag right'],
+      ['Fire', 'Hold FIRE'],
+      ['Toggle aim', 'ADS'],
+      ['Reload / switch', 'LOAD / SWAP'],
+      ['Jump / crouch', 'JUMP / DUCK'],
+      ['Pause', 'II'],
+    ]
+  : [
+      ['Move', 'W A S D'],
+      ['Aim / fire', 'Mouse / Left click'],
+      ['Zoom', 'Right click'],
+      ['Sprint / jump / crouch', 'Shift / Space / C'],
+      ['Reload', 'R'],
+      ['Weapons', '1–5 / Q / Wheel'],
+      ['Keyboard aim / fire', 'Arrows / F'],
+      ['Pause', 'Esc or P'],
+    ]
+for (const [name, button] of controls) {
+  const row = document.createElement('div')
+  row.textContent = name
+  const k = document.createElement('kbd')
+  k.textContent = button
+  row.append(k)
+  $('keys').append(row)
+}
+function showPanel(name) {
+  panel = !!name
+  menu.classList.toggle('sub', panel)
+  $('home').hidden = panel
+  const kit = name === 'Map & weapons'
+  menu.classList.toggle('choosing', kit)
+  $('panel').hidden = !panel || kit
+  $('loadout').hidden = !kit
+  $('keys').hidden = name !== 'Controls'
+  $('settings').hidden = name !== 'Settings'
+  $('level').disabled = mode === 'paused'
+  document.querySelector('#panel h2').textContent = name
+}
+loadout(cfg, save)
+$('kit').onclick = () => showPanel('Map & weapons')
+$('done').onclick = () => showPanel('')
+$('launch').onclick = () => {
+  showPanel('')
+  play()
+}
+$('guide').onclick = () => showPanel('Controls')
+$('options').onclick = () => showPanel('Settings')
+$('close').onclick = () => showPanel('')
+$('leave').onclick = () => screen('home')
+for (let b of document.querySelectorAll('button'))
+  if (b.id !== 'volume')
+    b.addEventListener('click', () => {
+      sound.start()
+      sound.click()
+    })
+function screen(next) {
+  sound.weather(false)
+  mode = next
+  showPanel('')
+  keys.clear()
+  fingers.clear()
+  joyX = joyY = 0
+  trigger = pressed = aim = drag = false
+  if (document.pointerLockElement) document.exitPointerLock()
+  menu.hidden = false
+  const home = mode === 'home',
+    pause = mode === 'paused'
+  menu.classList.toggle('played', !home)
+  $('leave').hidden = home
+  $('kit').hidden = !home
+  document.querySelector('h1').innerHTML = home
+    ? 'DEAD <b>SIGNAL</b>'
+    : pause
+      ? 'PAUSED'
+      : mode === 'won'
+        ? 'AREA <b>CLEAR</b>'
+        : 'SIGNAL <b>LOST</b>'
+  $('brief').textContent = home
+    ? 'Survive 5 waves. Take cover inside the numbered buildings.'
+    : pause
+      ? 'Wave ' + s[K.WAVE] + ' of 5   /   ' + s[K.LEFT] + ' hostiles left'
+      : 'Wave ' +
+        s[K.WAVE] +
+        '   /   ' +
+        s[K.KILLS] +
+        ' kills   /   ' +
+        Math.round((100 * s[K.HITS]) / Math.max(1, s[K.SHOTS])) +
+        '% accuracy   /   ' +
+        s[K.SCORE] +
+        ' pts'
+  $('deploy').querySelector('span').textContent = home ? 'Deploy' : pause ? 'Resume' : 'Play again'
+  $('best').textContent = pad(cfg.best, 6)
+}
+screen('home')
+function pause() {
+  if (mode !== 'live') return
+  s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = s[K.ADS] = s[K.TRIGGER] = 0
+  screen('paused')
+}
+function lock() {
+  if (coarse || !canvas.requestPointerLock || document.pointerLockElement) return
+  try {
+    canvas.requestPointerLock()?.catch(() => {})
+  } catch {}
+}
+function play() {
+  $('error').hidden = true
+  if (mode !== 'paused') {
+    s.fill(0)
+    s[K.AIM_Z] = -1
+    s[K.LEVEL] = cfg.level
+    s[K.MAP_ID] = cfg.map
+    s[K.GUN] = cfg.gun
+    wasm.step(ptr, s.length, 1)
+    yaw = pitch = 0
+    layer.wave()
+  }
+  try {
+    if (scene && scene.map !== cfg.map) {
+      scene.dispose()
+      scene = null
+    }
+    scene ??= createScene(canvas, s)
+    scene.draw(0.25, yaw, pitch, cfg)
+  } catch (e) {
+    $('error').textContent = 'Could not start 3D rendering. Enable WebGL 2 in your browser. ' + e.message
+    $('error').hidden = false
+    console.error(e)
+    return
+  }
+  lock()
+  document.activeElement?.blur()
+  mode = 'live'
+  sound.weather(true, s[K.INDOORS])
+  menu.hidden = true
+  acc = 0
+  prev = performance.now()
+}
+$('deploy').onclick = play
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement) pause()
+})
+addEventListener('blur', pause)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (panel) showPanel('')
+    else if (mode === 'live') pause()
+    else if (e.code === 'KeyP' && mode === 'paused' && !e.repeat) play()
+    return
+  }
+  if (mode !== 'live') {
+    if (e.code === 'Enter' && !panel && !e.repeat && document.activeElement === document.body)
+      $('deploy').click()
+    return
+  }
+  if (e.altKey || e.metaKey || e.ctrlKey) return
+  e.preventDefault()
+  keys.add(e.code)
+  if (e.repeat) return
+  if (e.code === 'KeyR') s[K.LOAD] = 1
+  if (e.code === 'Space') s[K.JUMP] = 1
+  if (/^Digit[1-5]$/.test(e.code)) s[K.SELECT] = +e.code.slice(-1)
+  if (e.code === 'KeyQ') s[K.SELECT] = ((s[K.GUN] + 1) % guns.length) + 1
+  if (e.code === 'KeyF') pressed = true
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+canvas.addEventListener('wheel', (e) => {
+  if (mode === 'live') s[K.SELECT] = ((s[K.GUN] + (e.deltaY < 0 ? guns.length - 1 : 1)) % guns.length) + 1
+})
+canvas.oncontextmenu = (e) => e.preventDefault()
+function look(dx, dy) {
+  let speed = cfg.sens * 0.000021 * (aim ? 1 - guns[s[K.GUN]].zoom * 1.08 : 1)
+  yaw += dx * speed
+  pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * speed * (cfg.invert ? 1 : -1)))
+}
+addEventListener('mousemove', (e) => {
+  if (mode === 'live' && (document.pointerLockElement || drag)) look(e.movementX, e.movementY)
+})
+canvas.onpointerdown = (e) => {
+  if (mode !== 'live') return
+  if (e.pointerType === 'touch') {
+    const x = e.clientX,
+      y = e.clientY
+    const b = buttons.find((o) => Math.hypot(o.x - x, o.y - y) < o.r + 5)
+    const type = b?.label ?? (x < innerWidth * 0.34 ? 'MOVE' : 'LOOK')
+    fingers.set(e.pointerId, { x, y, type })
+    if (type === 'FIRE') trigger = pressed = true
+    if (type === 'LOAD') s[K.LOAD] = 1
+    if (type === 'DUCK') keys.add('KeyC')
+    if (type === 'JUMP') s[K.JUMP] = 1
+    if (type === 'ADS') aim = !aim
+    if (type === 'SWAP') s[K.SELECT] = ((s[K.GUN] + 1) % guns.length) + 1
+    if (type === 'II') pause()
+    return
+  }
+}
+// Mouse button chords (aim + fire) send a mousedown for each button,
+// but only the first button generates a pointerdown.
+canvas.addEventListener('mousedown', (e) => {
+  if (mode !== 'live' || e.sourceCapabilities?.firesTouchEvents || coarse) return
+  if (!document.pointerLockElement) {
+    drag = true
+    lock()
+  }
+  if (e.button === 0) trigger = pressed = true
+  if (e.button === 2) aim = true
+})
+canvas.onpointermove = (e) => {
+  const f = fingers.get(e.pointerId)
+  if (!f) return
+  const dx = e.clientX - f.x,
+    dy = e.clientY - f.y
+  if (f.type === 'MOVE') {
+    joyX = Math.max(-1, Math.min(1, dx / 40))
+    joyY = Math.max(-1, Math.min(1, -dy / 40))
+  }
+  if (f.type === 'LOOK' || f.type === 'FIRE') {
+    look(dx * 2.4, dy * 2.4)
+    f.x = e.clientX
+    f.y = e.clientY
+  }
+}
+function up(e) {
+  const f = fingers.get(e.pointerId)
+  if (f) {
+    if (f.type === 'FIRE') trigger = false
+    if (f.type === 'DUCK') keys.delete('KeyC')
+    if (f.type === 'MOVE') joyX = joyY = 0
+    fingers.delete(e.pointerId)
+  }
+}
+addEventListener('mouseup', (e) => {
+  if (coarse) return
+  if (e.button === 0) trigger = false
+  if (e.button === 2) aim = false
+  drag = e.buttons !== 0
+})
+addEventListener('pointerup', up)
+addEventListener('pointercancel', up)
+let distanceWalked = 0,
+  foot = 0.18
+function step() {
+  const held = (key) => Number(keys.has(key))
+  look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
+  s[K.AIM_X] = Math.sin(yaw) * Math.cos(pitch)
+  s[K.AIM_Y] = Math.sin(pitch)
+  s[K.AIM_Z] = -Math.cos(yaw) * Math.cos(pitch)
+  s[K.STRAFE] = held('KeyD') - held('KeyA') + joyX
+  s[K.WALK] = held('KeyW') - held('KeyS') + joyY
+  s[K.CROUCH] = held('KeyC')
+  s[K.SPRINT] = held('ShiftLeft') || held('ShiftRight')
+  s[K.TRIGGER] = Number(trigger || pressed || keys.has('KeyF'))
+  s[K.ADS] = +aim
+  const oldX = s[K.PX],
+    oldZ = s[K.PZ]
+  const shelter = s[K.INDOORS]
+  const shots = s[K.SHOTS],
+    hp = s[K.HP],
+    wave = s[K.WAVE],
+    reload = s[K.RELOAD]
+  wasm.step(ptr, s.length, 0)
+  if (shelter !== s[K.INDOORS]) sound.weather(true, s[K.INDOORS])
+  if (s[K.VY] === 0) {
+    distanceWalked += Math.hypot(s[K.PX] - oldX, s[K.PZ] - oldZ)
+    if (distanceWalked > 1.76) {
+      distanceWalked = 0
+      foot = -foot
+      sound.footfall(s[K.CROUCH] ? 0.24 : s[K.SPRINT] ? 0.86 : 0.55, foot)
+    }
+  }
+  pressed = false
+  s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
+  if (wave !== s[K.WAVE]) layer.wave()
+  if (shots !== s[K.SHOTS]) {
+    scene.fire()
+    layer.shot()
+    sound.shot(s[K.GUN], s[K.RESULT], s[s[K.TARGET] + 4] === K.SOLDIER)
+  }
+  if (!reload && s[K.RELOAD]) sound.reload(s[K.RELOAD_LENGTH])
+  if (hp > s[K.HP]) sound.hurt()
+  if (s[K.PICKUP]) {
+    sound.pickup()
+    layer.message(s[K.PICKUP] === 1 ? 'HEALTH RESTORED' : 'AMMO REFILL')
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = K.BOLTS + i * 8
+    if (s[a + 6] > 4.98) {
+      const dx = s[a] - s[K.PX],
+        dz = s[K.PZ] - s[a + 2]
+      const pan = Math.sin(Math.atan2(dx, dz) - yaw)
+      if (s[K.ROUND_KIND + i]) sound.rifle(pan, Math.hypot(dx, dz))
+      else sound.bolt(pan)
+    }
+  }
+  if (s[K.SCORE] > cfg.best) {
+    cfg.best = s[K.SCORE]
+    save()
+  }
+  if (s[K.END]) screen(s[K.END] === 1 ? 'won' : 'lost')
+}
+const particles = Array.from({ length: 52 }, () => [Math.random(), Math.random(), Math.random()])
+function embers(t) {
+  const el = $('embers'),
+    c = el.getContext('2d'),
+    w = el.width,
+    h = el.height
+  c.clearRect(0, 0, w, h)
+  for (const [a, b, r] of particles) {
+    const x = ((a + t * 0.000025 * r) % 1) * w,
+      y = h * (1 - ((b + t * 0.000041 * r) % 1) * 0.76)
+    c.fillStyle = 'rgba(255,61,29,' + ((0.15 + 0.55 * r) * y) / h + ')'
+    c.beginPath()
+    c.ellipse(x, y, r * 3 + 0.5, 0.75, -0.65, 0, Math.PI * 2)
+    c.fill()
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (mode !== 'live') {
+    if (now - prev > 40) {
+      embers(now)
+      prev = now
+    }
+    return
+  }
+  const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000))
+  prev = now
+  acc += dt
+  while (acc >= K.DT && mode === 'live') {
+    step()
+    acc -= K.DT
+  }
+  if (mode !== 'live') return
+  const camera = scene.draw(dt, yaw, pitch, cfg)
+  layer.draw(dt, camera, yaw, coarse ? buttons : null)
+}
+requestAnimationFrame(frame)

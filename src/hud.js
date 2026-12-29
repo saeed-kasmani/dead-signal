@@ -1,0 +1,296 @@
+import { guns } from './catalog.js'
+import { Vector3 } from 'three'
+const K = STATE_OFFSETS
+export const pad = (v, n = 2) => String(v).padStart(n, '0')
+export function hud(canvas, s) {
+  const c = canvas.getContext('2d')
+  let W, H, R
+  function resize() {
+    W = innerWidth
+    H = innerHeight
+    const d = Math.min(devicePixelRatio, 2)
+    canvas.width = W * d
+    canvas.height = H * d
+    c.setTransform(d, 0, 0, d, 0, 0)
+    R = Math.max(0.65, Math.min(W / 1250, H / 720, 1.5))
+  }
+  resize()
+  let mark = 0,
+    killed = false,
+    bonus = '',
+    timer = 0,
+    banner = 0,
+    critical = false
+  function message(msg) {
+    bonus = msg
+    timer = 1.3
+  }
+  function shot() {
+    if (!s[K.RESULT]) return
+    mark = 0.16
+    killed = s[K.RESULT] === 3
+    critical = s[K.RESULT] === 2
+    if (killed)
+      message(
+        '+' + s[K.SHOT_SCORE] + (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
+      )
+  }
+  function draw(dt, camera, yaw, touch) {
+    c.clearRect(0, 0, W, H)
+    const red = '#ff4142',
+      white = '#f4f5f0',
+      dark = '#091116ca',
+      gold = '#ffc054'
+    const w = W / R,
+      h = H / R,
+      x = w / 2,
+      y = h / 2
+    c.save()
+    c.scale(R, R)
+    const rect = (x, y, w, h, color) => {
+      c.fillStyle = color
+      c.fillRect(x, y, w, h)
+    }
+    const text = (str, x, y, size, color = white, align = 'left', face = 'Barlow') => {
+      c.font = (face === 'Barlow' ? '700 ' : '') + size + 'px ' + face
+      c.textAlign = align
+      c.fillStyle = color
+      c.fillText(str, x, y)
+    }
+    if (s[K.INVULN] > 0 || s[K.HP] < 30) {
+      const fade = c.createRadialGradient(x, y, h * 0.22, x, y, w * 0.58)
+      fade.addColorStop(0, '#d00a0800')
+      fade.addColorStop(1, 'rgba(220,4,0,' + Math.min(1, s[K.INVULN] * 2 + (s[K.HP] < 30 ? 0.34 : 0)) + ')')
+      rect(0, 0, w, h, fade)
+      if (s[K.INVULN]) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(Math.atan2(s[K.DMG_X], -s[K.DMG_Z]) - yaw)
+        c.strokeStyle = red
+        c.lineWidth = 5
+        c.beginPath()
+        c.arc(0, 0, 79, -1.96, -1.18)
+        c.stroke()
+        c.restore()
+      }
+    }
+    // Player-relative radar. A triangle marks threats outside the camera frustum.
+    const rx = 89,
+      ry = 89
+    c.fillStyle = dark
+    c.beginPath()
+    c.arc(rx, ry, 62, 0, Math.PI * 2)
+    c.fill()
+    c.save()
+    c.clip()
+    c.translate(rx, ry)
+    c.rotate(-yaw)
+    c.scale(2.45, 2.45)
+    c.translate(-s[K.PX], -s[K.PZ])
+    for (let i = 0; i < K.BOXES; i++) {
+      const b = K.COVER + 5 * i
+      c.fillStyle = i >= K.YARD && i < 48 ? '#e1eceb91' : '#9bafbf70'
+      const w = Math.max(0.32, s[b + 2]),
+        d = Math.max(0.32, s[b + 3])
+      c.fillRect(s[b] - w, s[b + 1] - d, 2 * w, 2 * d)
+    }
+    c.strokeStyle = '#b4d2d890'
+    c.lineWidth = 0.45
+    c.strokeRect(-K.LIMIT, -K.LIMIT, 2 * K.LIMIT, 2 * K.LIMIT)
+    c.restore()
+    c.strokeStyle = '#dfedff50'
+    c.lineWidth = 1
+    for (let r of [30, 61]) {
+      c.beginPath()
+      c.arc(rx, ry, r, 0, Math.PI * 2)
+      c.stroke()
+    }
+    c.beginPath()
+    c.moveTo(rx - 47, ry - 38)
+    c.lineTo(rx, ry)
+    c.lineTo(rx + 47, ry - 38)
+    c.stroke()
+    c.fillStyle = white
+    c.beginPath()
+    c.moveTo(rx, ry - 7)
+    c.lineTo(rx + 5, ry + 5)
+    c.lineTo(rx, ry + 3)
+    c.lineTo(rx - 5, ry + 5)
+    c.fill()
+    for (let i = 0; i < K.SLOTS + 4; i++) {
+      const enemy = i < K.SLOTS
+      const a = enemy ? K.ENEMIES + i * K.STRIDE : K.SUPPLY + (i - K.SLOTS) * 3
+      if (enemy ? s[a + 3] <= 0 : s[a + 2] > 0) continue
+      const dx = s[a] - s[K.PX],
+        dz = s[a + (enemy ? 2 : 1)] - s[K.PZ]
+      const angle = Math.atan2(dx, -dz) - yaw
+      const l = Math.min(55, Math.hypot(dx, dz) * 2.45)
+      const u = rx + l * Math.sin(angle),
+        v = ry - l * Math.cos(angle)
+      if (!enemy) {
+        if (i % 2) rect(u - 2, v - 3, 5, 6, gold)
+        else {
+          rect(u - 4, v - 1, 8, 3, '#7cffce')
+          rect(u - 1, v - 4, 3, 9, '#7cffce')
+        }
+        continue
+      }
+      const isBoss = s[a + 4] === 3
+      const soldier = s[a + 4] === K.SOLDIER
+      const p = new Vector3(s[a], s[a + 1] + (soldier ? 0.45 : s[a + 6] * 0.85), s[a + 2]).project(camera)
+      c.fillStyle = red
+      c.beginPath()
+      if (soldier) c.rect(u - 3.3, v - 3.3, 6.6, 6.6)
+      else c.arc(u, v, isBoss ? 5 : 3.6, 0, Math.PI * 2)
+      c.fill()
+      if (p.z > 1 || Math.abs(p.x) > 0.98 || Math.abs(p.y) > 0.98) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(angle)
+        c.translate(0, -h * 0.29)
+        c.beginPath()
+        c.moveTo(0, -8)
+        c.lineTo(-6, 4)
+        c.lineTo(6, 4)
+        c.fill()
+        c.restore()
+      } else if ((s[a + 3] < s[a + 8] || isBoss) && (!soldier || s[K.TACTICS + i * K.RECORD + K.VISIBLE])) {
+        const bar = isBoss ? 108 : 52,
+          bx = x + p.x * x - bar / 2,
+          by = y - p.y * y - 8
+        rect(bx - 1, by - 1, bar + 2, 6, dark)
+        rect(bx, by, (bar * s[a + 3]) / s[a + 8], 4, red)
+        if (isBoss) text('COMMAND', bx + bar / 2, by - 6, 14, white, 'center')
+      }
+    }
+    rect(x - 105, 25, 210, 46, dark)
+    rect(x - 105, 25, 4, 46, red)
+    text('WAVE  ' + pad(s[K.WAVE]) + ' / 05', x - 88, 54, 21)
+    text(pad(s[K.LEFT]) + ' LEFT', x + 88, 53, 14, white, 'right', 'Plex')
+    rect(w - 171, 25, 145, 46, dark)
+    text('SCORE', w - 158, 53, 13, '#d1d8df', 'left', 'Plex')
+    text(pad(s[K.SCORE], 6), w - 40, 56, 25, white, 'right')
+    const base = h - 29
+    if (s[K.CROUCH]) text('CROUCHED', 32, base - 73, 15, white, 'left', 'Plex')
+    rect(27, base - 61, 192, 62, dark)
+    rect(27, base - 61, 4, 62, red)
+    rect(46, base - 40, 18, 6, red)
+    rect(52, base - 46, 6, 18, red)
+    text(s[K.HP], 75, base - 25, 36)
+    text('HEALTH', 203, base - 28, 13, white, 'right', 'Plex')
+    for (let i = 0; i < 10; i++) {
+      rect(46 + i * 16, base - 16, 14, 5, '#485057')
+      rect(
+        46 + i * 16,
+        base - 16,
+        14 * Math.max(0, Math.min(1, s[K.HP] / 10 - i)),
+        5,
+        s[K.HP] <= 30 ? red : white,
+      )
+    }
+    rect(w - 241, base - 61, 214, 62, dark)
+    rect(w - 31, base - 61, 4, 62, red)
+    const weapon = guns[s[K.GUN]],
+      ammo = s[weapon.mag]
+    text(weapon.name, w - 224, base - 31, 24)
+    text(weapon.mode, w - 224, base - 13, 12, '#c4cbd0', 'left', 'Plex')
+    text(pad(ammo), w - 110, base - 14, 47, ammo <= 5 ? gold : white, 'right')
+    text(
+      '/ ' + (weapon.stock ? pad(s[weapon.stock], 3) : '∞'),
+      w - 99,
+      base - 17,
+      17,
+      white,
+      'left',
+      'Plex',
+    )
+    c.shadowColor = '#000'
+    c.shadowBlur = 3
+    if (s[K.GUN] === 4 && s[K.ADS] && !s[K.RELOAD]) {
+      const radius = Math.min(x, y) * 0.82
+      c.save()
+      c.beginPath()
+      c.rect(0, 0, w, h)
+      c.arc(x, y, radius, 0, Math.PI * 2)
+      c.fillStyle = 'rgba(3,6,10,.84)'
+      c.fill('evenodd')
+      c.beginPath()
+      c.arc(x, y, radius, 0, Math.PI * 2)
+      c.strokeStyle = '#1e2329'
+      c.lineWidth = 12
+      c.stroke()
+      for (const dir of [-1, 1]) {
+        rect(x + dir * 6, y - 1, dir * (radius - 6), 2, '#0a1116')
+        rect(x - 1, y + dir * 6, 2, dir * (radius - 6), '#0a1116')
+        for (let i = 1; i <= 8; i++) {
+          rect(x + (i * dir * radius) / 10, y - 5, 1.5, 10, '#0a1116')
+          rect(x - 5, y + (i * dir * radius) / 10, 10, 1.5, '#0a1116')
+        }
+      }
+      c.restore()
+    }
+    if (!s[K.ADS] || s[K.RELOAD]) {
+      const k = (s[K.GUN] === 3 ? 20 : 7) + Math.max(0, s[K.COOLDOWN] * 28)
+      for (let j of [-1, 1]) {
+        rect(x - 1, y + j * k, 2, j * 7, white)
+        rect(x + j * k, y - 1, j * 7, 2, white)
+      }
+    }
+    c.fillStyle = s[K.ADS] ? red : white
+    c.beginPath()
+    c.arc(x, y, 2, 0, Math.PI * 2)
+    c.fill()
+    if (mark > 0) {
+      c.save()
+      c.translate(x, y)
+      c.rotate(Math.PI / 4)
+      for (let j of [-1, 1]) {
+        const color = killed ? red : critical ? gold : white
+        rect(-1.5, j * 7, 3, j * 10, color)
+        rect(j * 7, -1.5, j * 10, 3, color)
+      }
+      c.restore()
+      mark -= dt
+    }
+    if (timer > 0) {
+      text(bonus, x, y + 55, 18, white, 'center')
+      timer -= dt
+    }
+    if (s[K.RELOAD]) {
+      text('RELOADING', x, y + 85, 15, white, 'center', 'Plex')
+      rect(x - 50, y + 94, 100, 3, dark)
+      rect(x - 50, y + 94, 100 * (1 - s[K.RELOAD] / s[K.RELOAD_LENGTH]), 3, white)
+    } else if (!ammo) text('OUT OF AMMO   /   SWITCH WEAPON', x, y + 85, 18, gold, 'center')
+    if (s[K.BREAK_TIME] > 0 || banner > 0) {
+      const msg = s[K.BREAK_TIME]
+        ? 'WAVE CLEAR   /   NEXT IN ' + Math.ceil(s[K.BREAK_TIME])
+        : s[K.WAVE] === 5
+          ? 'FINAL WAVE'
+          : 'WAVE ' + pad(s[K.WAVE])
+      text(msg, x, h * 0.23, 34, white, 'center')
+      banner -= dt
+    }
+    if (touch) {
+      for (let b of touch) {
+        c.fillStyle = '#060a1077'
+        c.strokeStyle = '#ffffff80'
+        c.beginPath()
+        c.arc(b.x / R, b.y / R, b.r / R, 0, Math.PI * 2)
+        c.fill()
+        c.stroke()
+        text(b.label, b.x / R, b.y / R + 6, 17, white, 'center')
+      }
+    }
+    c.restore()
+  }
+  return {
+    draw,
+    resize,
+    shot,
+    message,
+    wave() {
+      banner = 1.45
+      mark = timer = 0
+    },
+  }
+}

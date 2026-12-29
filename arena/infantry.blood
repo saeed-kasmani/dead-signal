@@ -1,0 +1,231 @@
+namespace arena;
+
+// Ground navigation uses the corners of obstacles expanded by the runner's
+// radius. Only calculate the next leg when the destination isn't in sight.
+priv fn clear_path(s: [f64], x: f64, z: f64, tx: f64, tz: f64) -> bool {
+    let ax = inverse(tx-x)
+    let az = inverse(tz-z)
+    for i in 0..BOXES {
+        let b = COVER+i*5
+        let hx = s[b+2]+0.35
+        let hz = s[b+3]+0.35
+        let u = (s[b]-hx-x)*ax
+        let v = (s[b]+hx-x)*ax
+        let p = (s[b+1]-hz-z)*az
+        let q = (s[b+1]+hz-z)*az
+        if larger(0.0,larger(smaller(u,v),smaller(p,q))) < smaller(1.0,smaller(larger(u,v),larger(p,q))) { return false }
+    }
+    true
+}
+
+priv fn dist(x: f64, z: f64, tx: f64, tz: f64) -> f64 {
+    (sq(x-tx)+sq(z-tz)).sqrt()
+}
+
+priv fn next_leg(mut s: [f64], a: u64, t: u64) {
+    let x = s[a]
+    let z = s[a+2]
+    let tx = s[t+HIDE_X]
+    let tz = s[t+HIDE_Z]
+    s[t+WAY_X] = tx
+    s[t+WAY_Z] = tz
+    if clear_path(s,x,z,tx,tz) { return }
+    // Reverse Dijkstra. Scratch records hold x, z, distance and visited flag.
+    let start = NAV
+    let finish = start+BOXES*16
+    for i in 0..BOXES*4 {
+        let b = COVER+i/4*5
+        let k = start+i*4
+        let u = if i%2 == 0 { -1.0 } else { 1.0 }
+        let v = if i%4 < 2 { -1.0 } else { 1.0 }
+        s[k] = s[b]+u*(s[b+2]+0.52)
+        s[k+1] = s[b+1]+v*(s[b+3]+0.52)
+        s[k+2] = 1000.0
+        s[k+3] = 0.0
+    }
+    s[finish] = tx
+    s[finish+1] = tz
+    s[finish+2] = 0.0
+    s[finish+3] = 0.0
+    // Stay in place if a transient destination has no legal route.
+    s[t+WAY_X] = x
+    s[t+WAY_Z] = z
+    let best = 1000.0
+    for _ in 0..(BOXES*4+1) {
+        let pick = 0u64
+        let cost = best
+        for j in 0..(BOXES*4+1) {
+            let k = start+j*4
+            if s[k+3] == 0.0 && s[k+2] < cost {
+                pick = k
+                cost = s[k+2]
+            }
+        }
+        if pick == 0 { break }
+        s[pick+3] = 1.0
+        let u = s[pick]
+        let v = s[pick+1]
+        let remaining = dist(x,z,u,v)
+        if remaining > 0.01 && cost+remaining < best && clear_path(s,x,z,u,v) {
+            best = cost+remaining
+            s[t+WAY_X] = u
+            s[t+WAY_Z] = v
+        }
+        for i in 0..BOXES*4 {
+            let k = start+i*4
+            if s[k+3] != 0.0 { continue }
+            let candidate = cost+dist(u,v,s[k],s[k+1])
+            if candidate < s[k+2] && clear_path(s,u,v,s[k],s[k+1]) {
+                s[k+2] = candidate
+            }
+        }
+    }
+}
+
+priv fn sight(s: [f64], x: f64, y: f64, z: f64) -> bool {
+    obstruction(s,x,y,z,s[PX]-x,s[EYE]-0.08-y,s[PZ]-z) >= 1.0
+}
+
+// Pick a pair of points: one protected, one with a line of fire. A low
+// obstacle supports a vertical peek. At a tall one step around the end.
+priv fn position(mut s: [f64], a: u64, t: u64) {
+    let best = 10000.0
+    let post = 0.0
+    let last = s[t+LAST_POST]
+    let breach = indoors(s,s[PX],s[PZ])
+    for i in 0..BOXES {
+        let b = COVER+i*5
+        let low = s[b+4] < 1.45
+        for j in 0..8u64 {
+            let lateral = j%2 == 0
+            let sign = if j%4 < 2 { -1.0 } else { 1.0 }
+            let edge = if j < 4 { -1.0 } else { 1.0 }
+            let nx = if lateral { sign } else { 0.0 }
+            let nz = if lateral { 0.0 } else { sign }
+            if (s[PX]-s[b])*nx+(s[PZ]-s[b+1])*nz >= 0.0 { continue }
+            let width = if lateral { s[b+3] } else { s[b+2] }
+            let tangent = edge*larger(0.0,width-0.86)
+            let x = s[b]+nx*(s[b+2]+0.54)+nz*sign*tangent
+            let z = s[b+1]+nz*(s[b+3]+0.54)+nx*sign*tangent
+            let px = if low { x } else { x+nz*sign*(edge*(width+0.65)-tangent) }
+            let pz = if low { z } else { z+nx*sign*(edge*(width+0.65)-tangent) }
+            let range = dist(x,z,s[PX],s[PZ])
+            if range < (if breach { 2.15 } else { 4.0 }) || inside(s,x,0.0,z,0.4) || !clear_path(s,x,z,px,pz) { continue }
+            if sight(s,x,0.98,z) || !sight(s,px,1.53,pz) { continue }
+            let cost = dist(s[a],s[a+2],x,z)+0.039*sq(range-11.0)
+            if breach && !indoors(s,px,pz) { cost += 24.0 }
+            if last == (i+1).to_f64() { cost += 18.0 }
+            if !clear_path(s,s[a],s[a+2],x,z) { cost += 2.4 }
+            for slot in 0..SLOTS {
+                let other = ENEMIES+slot*STRIDE
+                if other == a || s[other+3] <= 0.0 || s[other+4] != SOLDIER { continue }
+                let o = TACTICS+slot*RECORD
+                if dist(x,z,s[o+HIDE_X],s[o+HIDE_Z]) < 2.4 || dist(px,pz,s[o+PEEK_X],s[o+PEEK_Z]) < 1.5 { cost += 50.0 }
+            }
+            if cost >= best { continue }
+            best = cost
+            post = (i+1).to_f64()
+            s[t+HIDE_X] = x
+            s[t+HIDE_Z] = z
+            s[t+PEEK_X] = px
+            s[t+PEEK_Z] = pz
+        }
+    }
+    if post == 0.0 && sight(s,s[a],s[a+1],s[a+2]) {
+        s[t+HIDE_X] = s[a]
+        s[t+HIDE_Z] = s[a+2]
+        s[t+PEEK_X] = s[a]
+        s[t+PEEK_Z] = s[a+2]
+    } else if post == 0.0 {
+        // Player behind solid cover: approach their position and reassess.
+        s[t+HIDE_X] = s[PX]
+        s[t+HIDE_Z] = s[PZ]
+        s[t+PEEK_X] = s[PX]
+        s[t+PEEK_Z] = s[PZ]
+    }
+    s[t+LAST_POST] = post
+    s[t+SOURCE_X] = s[PX]
+    s[t+SOURCE_Z] = s[PZ]
+    s[t+PHASE] = 1.0
+    s[t+VOLLEYS] = 0.0
+    next_leg(mut s,a,t)
+}
+
+priv fn advance(mut s: [f64], a: u64, t: u64, x: f64, z: f64, speed: f64) -> bool {
+    let d = dist(s[a],s[a+2],x,z)
+    let move_by = smaller(speed*DT,d)
+    if d > 0.00001 {
+        s[a] += (x-s[a])*move_by/d
+        s[a+2] += (z-s[a+2])*move_by/d
+        s[t+MOVING] = speed
+    }
+    d <= move_by
+}
+
+priv fn infantry(mut s: [f64], a: u64, slot: u64) {
+    let t = TACTICS+slot*RECORD
+    s[t+MOVING] = 0.0
+    s[a+5] = tick(s[a+5])
+    s[a+9] = tick(s[a+9])
+    s[t+TRACER] = tick(s[t+TRACER])
+    let mode = s[t+PHASE]
+    let flanked = dist(s[PX],s[PZ],s[t+SOURCE_X],s[t+SOURCE_Z]) > 4.0
+    if mode == 4.0 && s[a+9] > 0.06 {
+        // Break off a burst when hit and recover behind the chosen obstacle.
+        s[t+PHASE] = 5.0
+        s[t+VOLLEYS] += 1.0
+        s[t+BURST] = 0.0
+    } else if mode == 0.0 || (mode == 2.0 && flanked) {
+        position(mut s,a,t)
+    } else if mode == 1.0 {
+        let x = s[t+WAY_X]
+        let z = s[t+WAY_Z]
+        if (flanked && indoors(s,s[PX],s[PZ])) || (x == s[a] && z == s[a+2] && (x != s[t+HIDE_X] || z != s[t+HIDE_Z])) {
+            s[t+PHASE] = 0.0
+        } else if advance(mut s,a,t,x,z,4.2) {
+            if x == s[t+HIDE_X] && z == s[t+HIDE_Z] {
+                s[t+PHASE] = 2.0
+                s[a+5] = 0.68+0.16*(slot%3).to_f64()
+            } else { next_leg(mut s,a,t) }
+        }
+    } else if mode == 2.0 {
+        if s[a+5] == 0.0 { s[t+PHASE] = 3.0 }
+    } else if mode == 3.0 {
+        let x = s[t+PEEK_X]
+        let z = s[t+PEEK_Z]
+        if advance(mut s,a,t,x,z,2.95) {
+            s[t+PHASE] = 4.0
+            s[a+5] = 0.59-s[LEVEL]*0.11
+            s[t+BURST] = 3.0
+        }
+    } else if mode == 4.0 {
+        if s[a+5] == 0.0 {
+            if !sight(s,s[a],s[a+1],s[a+2]) {
+                s[t+PHASE] = 0.0
+            } else {
+                let x = s[PX]-s[a]
+                let z = s[PZ]-s[a+2]
+                let scatter = (s[t+BURST]-2.0)*(0.045-s[LEVEL]*0.011)
+                launch(mut s,a,x+scatter*z,s[EYE]-s[a+1]-0.08,z-scatter*x)
+                s[t+TRACER] = 0.085
+                s[t+BURST] -= 1.0
+                s[a+5] = 0.14
+                if s[t+BURST] == 0.0 {
+                    s[t+PHASE] = 5.0
+                    s[t+VOLLEYS] += 1.0
+                }
+            }
+        }
+    } else {
+        let x = s[t+HIDE_X]
+        let z = s[t+HIDE_Z]
+        if advance(mut s,a,t,x,z,3.7) {
+            s[t+PHASE] = if s[t+VOLLEYS] >= 2.0 || flanked { 0.0 } else { 2.0 }
+            s[a+5] = 1.12+slot.to_f64()*0.08-s[LEVEL]*0.22
+        }
+    }
+    let crouch = if s[t+PHASE] == 2.0 { 1.0 } else { 0.0 }
+    s[t+DUCK] += clamp(crouch-s[t+DUCK],DT*4.8)
+    s[a+1] = 1.53-0.76*s[t+DUCK]
+    s[t+VISIBLE] = if sight(s,s[a],s[a+1]+0.18,s[a+2]) { 1.0 } else { 0.0 }
+}
