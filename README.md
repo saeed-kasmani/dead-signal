@@ -1,12 +1,18 @@
 # Dead Signal
 
+**[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
+
 **Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.3.0
 
 Dead Signal is a single-player survival shooter that runs offline in a browser. Fight through five waves of riflemen and drones, move between the yard and the buildings, and take down the command drone in the final wave.
 
 ![First-person firefight in the rain at Relay Station](gameplay.jpg)
 
-## Play
+## Play online
+
+Open the [live game](https://saeed-kasmani.github.io/dead-signal/), choose **Map & weapons**, and press **Deploy**. No sign-in or installation is required.
+
+## Play offline
 
 1. Download the [standalone game](https://github.com/saeed-kasmani/dead-signal/raw/refs/heads/main/index.html) or choose **Code → Download ZIP** and extract the archive.
 2. Open `index.html` in a browser with WebGL 2 and WebAssembly support. Chrome is the tested desktop browser.
