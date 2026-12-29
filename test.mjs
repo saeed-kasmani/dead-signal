@@ -347,3 +347,98 @@ for (let map = 0; map < 3; map++) {
   }
 }
 console.log('All 12 buildings passed movement, obstruction, indoor cover and return fire tests.')
+
+// Drive all controllers through the same host tick used in the browser.
+const host = K.PLAYERS,
+  guest = host + K.PLAYER_SIZE
+function match(mode, map = 0, count = 2) {
+  s.fill(0)
+  s[K.ONLINE] = mode
+  s[K.MAP_ID] = map
+  for (let i = 0; i < count; i++) {
+    const p = host + i * K.PLAYER_SIZE
+    s[p + K.ACTIVE] = 1
+    s[p + K.AIM_Z] = i === 1 && mode === 1 ? 1 : -1
+  }
+  step(1)
+}
+for (let map = 0; map < 3; map++) {
+  match(1, map, 4)
+  for (let id = 0; id < 4; id++) {
+    const p = host + id * K.PLAYER_SIZE
+    for (let i = 0; i < K.BOXES; i++) {
+      const b = K.COVER + i * 5
+      assert.ok(
+        Math.abs(s[p] - s[b]) >= s[b + 2] + 0.38 || Math.abs(s[p + 1] - s[b + 1]) >= s[b + 3] + 0.38,
+      )
+    }
+  }
+}
+match(1)
+assert.equal(s[K.LEFT], 0)
+s[K.TRIGGER] = 1
+step()
+assert.equal(s[guest + K.HP], 100)
+s[K.TRIGGER] = 0
+for (let i = 0; i < 125; i++) step()
+s[guest + K.TRIGGER] = 1
+for (let i = 0; i < 10; i++) step()
+assert.equal(s[K.HP], 0)
+assert.equal(s[guest + K.KILLS], 1)
+assert.equal(s[K.KILLS], 0)
+s[guest + K.TRIGGER] = 0
+for (let i = 0; i < 181; i++) step()
+assert.equal(s[K.HP], 100)
+assert.ok(s[K.SHIELD] > 0)
+s[host + K.SHIELD] = 0
+s[host + K.KILLS] = K.GOAL - 1
+s[K.TRIGGER] = 1
+for (let i = 0; i < 10; i++) step()
+assert.equal(s[K.END], 1)
+assert.equal(s[K.WINNER], 0)
+match(1, 1)
+s[guest + K.SHIELD] = 0
+s[K.TRIGGER] = 1
+for (let i = 0; i < 30; i++) step()
+assert.equal(s[guest + K.HP], 100, 'Sunfall cover blocks PvP fire')
+match(2)
+s[guest + K.PX] = s[host + K.PX]
+s[guest + K.PZ] = 10
+s[guest + K.SHIELD] = 0
+s[K.TRIGGER] = 1
+step()
+assert.equal(s[guest + K.HP], 100, 'no friendly fire')
+s.set([s[guest], 1, 10, 0, 0, 0, 1, 100], K.BOLTS)
+step()
+assert.equal(s[guest + K.HP], 0)
+assert.equal(s[K.HP], 100)
+assert.equal(s[K.END], 0)
+s[guest + K.RESPAWN] = K.DT
+step()
+assert.equal(s[guest + K.HP], 100)
+s[host + K.HP] = s[guest + K.HP] = 0
+step()
+assert.equal(s[K.END], -1)
+console.log('Room spawns, PvP, respawn, cover, friendly fire and team defeat passed.')
+match(2)
+const clock = s[K.ELAPSED]
+s[K.WALK] = 1
+const z = s[K.PZ]
+step(2)
+assert.ok(s[K.PZ] < z)
+assert.equal(s[K.ELAPSED], clock, 'prediction leaves world clock alone')
+assert.equal(s[host + K.PZ], z, 'prediction leaves host position alone')
+match(2)
+s[K.WAVE] = 5
+s[K.LEFT] = 1
+s[K.TO_SPAWN] = 0
+s[guest + K.PX] = 0
+s[guest + K.PZ] = 9
+s[guest + K.TRIGGER] = 1
+s.set([0, 1.65, 6, 1, 0, 3, 0.86, 1, 1, 0], K.ENEMIES)
+step()
+assert.equal(s[guest + K.KILLS], 1)
+assert.equal(s[host + K.KILLS], 0)
+assert.equal(s[K.END], 1, 'guest can win for the team')
+assert.equal(s[K.SCORE], 365)
+console.log('Local movement prediction and shared co-op victory passed.')

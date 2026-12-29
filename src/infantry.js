@@ -151,7 +151,7 @@ function segment(mesh, from, to, index) {
   mesh.scale.y = dir.length() / original.length()
   mesh.quaternion.setFromUnitVectors(original.normalize(), dir.normalize())
 }
-export function soldier(scene, map, glow) {
+export function soldier(scene, map, glow, ally = false) {
   if (!parts.rig) buildKit()
   const g = new T.Group()
   scene.add(g)
@@ -231,7 +231,7 @@ export function soldier(scene, map, glow) {
     const [thigh, shin, boot, arm, sleeve, hand] = bones.slice(ix, ix + 6)
     const patch = new T.Mesh(
       new T.CylinderGeometry(0.083, 0.08, 0.048, 16),
-      new T.MeshStandardMaterial({ color: red }),
+      new T.MeshStandardMaterial({ color: ally ? 0x22edec : red }),
     )
     patch.position.set(0.036 * side, -0.128, 0.011)
     patch.rotation.z = side * 0.27
@@ -276,16 +276,18 @@ export function soldier(scene, map, glow) {
     heading = 0,
     stepX = 0,
     stepZ = 1
-  function pose(s, a, i, dt) {
+  function pose(s, a, i, dt, player = 0) {
     const t = K.TACTICS + i * K.RECORD
     const alive = s[a + 3] > 0
     fallen = alive ? 0 : fallen + dt * 1.8
     const vx = s[a] - g.position.x,
       vz = s[a + 2] - g.position.z
     g.visible = true
-    g.position.set(s[a], 0, s[a + 2])
-    const x = s[K.PX] - s[a],
-      z = s[K.PZ] - s[a + 2]
+    const foot = player ? s[a + 5] : 0
+    g.position.set(s[a], foot, s[a + 2])
+    const target = !player && s[K.ONLINE] === 2 ? K.PLAYERS + s[a + 7] * K.PLAYER_SIZE : 0
+    const x = player ? s[player + K.AIM_X] : s[target + K.PX] - s[a],
+      z = player ? s[player + K.AIM_Z] : s[target + K.PZ] - s[a + 2]
     const distance = Math.hypot(vx, vz)
     const face = Math.atan2(x, z)
     const traveling = alive && s[t + K.PHASE] === 1 && s[t + K.MOVING] > 0
@@ -313,8 +315,10 @@ export function soldier(scene, map, glow) {
     const recoil = firing ? s[t + K.TRACER] * 0.72 : 0
     const fall = Math.min(fallen, 1)
     const slump = fall * fall * (3 - 2 * fall)
-    const height = s[a + 1] + lift
-    const pitch = -Math.atan2(s[K.EYE] - height, Math.hypot(x, z))
+    const height = s[a + 1] - foot + lift
+    const pitch = player
+      ? -Math.asin(s[player + K.AIM_Y])
+      : -Math.atan2(s[target + K.EYE] - height, Math.hypot(x, z))
     const hit = s[a + 9]
     const twist = T.MathUtils.clamp(delta(face - g.rotation.y), -0.55, 0.55)
     ready = damp(ready, traveling ? 0 : 1 - duck * 0.8, 10)

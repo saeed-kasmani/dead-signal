@@ -32,10 +32,14 @@ export function hud(canvas, s) {
     critical = s[K.RESULT] === 2
     if (killed)
       message(
-        '+' + s[K.SHOT_SCORE] + (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
+        s[K.ONLINE] === 1
+          ? 'PLAYER DOWN'
+          : '+' +
+              s[K.SHOT_SCORE] +
+              (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
       )
   }
-  function draw(dt, camera, yaw, touch) {
+  function draw(dt, camera, yaw, touch, names, free) {
     c.clearRect(0, 0, W, H)
     const red = '#ff4142',
       white = '#f4f5f0',
@@ -163,13 +167,68 @@ export function hud(canvas, s) {
         if (isBoss) text('COMMAND', bx + bar / 2, by - 6, 14, white, 'center')
       }
     }
+    if (s[K.ONLINE]) {
+      for (let i = 0; i < K.MAX_PLAYERS; i++) {
+        const p = K.PLAYERS + i * K.PLAYER_SIZE
+        if (i === s[K.SELF] || !s[p + K.ACTIVE] || !s[p + K.HP]) continue
+        const dx = s[p + K.PX] - s[K.PX],
+          dz = s[p + K.PZ] - s[K.PZ]
+        const angle = Math.atan2(dx, -dz) - yaw
+        const radius = Math.min(55, Math.hypot(dx, dz) * 2.45)
+        c.save()
+        c.translate(rx + radius * Math.sin(angle), ry - radius * Math.cos(angle))
+        c.rotate(Math.PI / 4)
+        rect(-5, -5, 10, 10, dark)
+        rect(-3.5, -3.5, 7, 7, s[K.ONLINE] === 1 ? red : '#5eefe7')
+        c.restore()
+      }
+    }
     rect(x - 105, 25, 210, 46, dark)
     rect(x - 105, 25, 4, 46, red)
-    text('WAVE  ' + pad(s[K.WAVE]) + ' / 05', x - 88, 54, 21)
-    text(pad(s[K.LEFT]) + ' LEFT', x + 88, 53, 14, white, 'right', 'Plex')
-    rect(w - 171, 25, 145, 46, dark)
-    text('SCORE', w - 158, 53, 13, '#d1d8df', 'left', 'Plex')
-    text(pad(s[K.SCORE], 6), w - 40, 56, 25, white, 'right')
+    const versus = s[K.ONLINE] === 1
+    if (versus) {
+      text('VERSUS', x - 88, 54, 21)
+      text('FIRST TO ' + K.GOAL, x + 88, 53, 14, white, 'right', 'Plex')
+    } else {
+      text('WAVE  ' + pad(s[K.WAVE]) + ' / 05', x - 88, 54, 21)
+      text(pad(s[K.LEFT]) + ' LEFT', x + 88, 53, 14, white, 'right', 'Plex')
+      rect(w - 171, 25, 145, 46, dark)
+      text('SCORE', w - 158, 53, 13, '#d1d8df', 'left', 'Plex')
+      text(pad(s[K.SCORE], 6), w - 40, 56, 25, white, 'right')
+    }
+    if (s[K.ONLINE]) {
+      let top = versus ? 25 : 76
+      for (let i = 0; i < K.MAX_PLAYERS; i++) {
+        const p = K.PLAYERS + i * K.PLAYER_SIZE
+        if (!s[p + K.ACTIVE]) continue
+        const self = i === s[K.SELF],
+          color = self ? gold : versus ? white : '#5eefe7'
+        rect(w - 222, top, 196, 26, dark)
+        text((self ? 'YOU' : names[i] || 'Player').toUpperCase(), w - 211, top + 18, 16, color)
+        text(
+          versus ? s[p + K.KILLS] + ' K' : s[p + K.HP] + ' HP',
+          w - 37,
+          top + 18,
+          14,
+          color,
+          'right',
+          'Plex',
+        )
+        top += 27
+        if (!versus && !self && s[p + K.HP]) {
+          const v = new Vector3(s[p], s[p + K.EYE] + 0.56, s[p + 1]).project(camera)
+          if (v.z < 1 && v.z > 0) text(names[i], x + v.x * x, y - v.y * y, 16, color, 'center')
+        }
+      }
+      if (s[K.RESPAWN]) {
+        rect(0, 0, w, h, '#060b11aa')
+        text('RESPAWNING IN ' + Math.ceil(s[K.RESPAWN]), x, y - 38, 32, white, 'center')
+      } else if (free || s[K.SHIELD]) {
+        const hint = free ? 'CLICK TO AIM' : 'SPAWN PROTECTION'
+        rect(x - 108, h * 0.69 - 21, 216, 30, dark)
+        text(hint, x, h * 0.69, 16, gold, 'center', 'Plex')
+      }
+    }
     const base = h - 29
     if (s[K.CROUCH]) text('CROUCHED', 32, base - 73, 15, white, 'left', 'Plex')
     rect(27, base - 61, 192, 62, dark)
@@ -261,7 +320,7 @@ export function hud(canvas, s) {
       rect(x - 50, y + 94, 100, 3, dark)
       rect(x - 50, y + 94, 100 * (1 - s[K.RELOAD] / s[K.RELOAD_LENGTH]), 3, white)
     } else if (!ammo) text('OUT OF AMMO   /   SWITCH WEAPON', x, y + 85, 18, gold, 'center')
-    if (s[K.BREAK_TIME] > 0 || banner > 0) {
+    if (!versus && (s[K.BREAK_TIME] > 0 || banner > 0)) {
       const msg = s[K.BREAK_TIME]
         ? 'WAVE CLEAR   /   NEXT IN ' + Math.ceil(s[K.BREAK_TIME])
         : s[K.WAVE] === 5

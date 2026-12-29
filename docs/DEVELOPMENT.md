@@ -15,6 +15,14 @@ The browser allocates `STATE_SIZE` double-precision values in WebAssembly memory
 
 [layout.mjs](../layout.mjs) reads numeric offsets from [layout.blood](../arena/layout.blood). The bundler injects them as `STATE_OFFSETS`. Keep these constants as numeric literals and check the size and location of adjacent regions when adding state. Recompile the WebAssembly and rebuild the HTML together after layout changes.
 
+### Multiplayer
+
+[src/rooms.js](../src/rooms.js) opens a [PeerJS](https://peerjs.com/docs/) connection when the user creates or joins a room. The invite fragment contains a random 128-bit identifier. GitHub Pages serves the same static HTML for every room. The browser uses PeerJS Cloud for signaling and the library's default ICE configuration for WebRTC connectivity. A host accepts up to three guest data channels. There is no persistent room service, account system or host migration.
+
+[arena/multiplayer.blood](../arena/multiplayer.blood) switches between four player records so each uses the existing movement, hitscan and inventory code. The host runs a single world clock, handles shared pickups and resolves damage. Versus uses player hit volumes and the same solid geometry as solo. Co-op chooses a living target for each enemy and checks projectiles against all living players. A match ends on the tenth versus kill, final wave clear or squad wipe.
+
+[src/network.js](../src/network.js) packs dynamic regions into Float32 snapshots every third host tick and at match end. Guests send controls and a sequence number. The host normalizes aim, bounds movement, validates weapon choices and stops stale inputs after 500 ms. Guests use step flag 2 to predict only movement and replay up to 12 unacknowledged ticks after a correction. Hits, scores and inventory remain host decisions. The host can modify their own game, so rooms are designed for trusted friends.
+
 ## Source map
 
 - [FPS research and design](../RESEARCH.md) covers source material, gameplay choices, tradeoffs and validation.
@@ -65,6 +73,7 @@ blood build --emit cdylib --target wasm32 arena.step -o ../assets/arena.wasm
 
 - `npm test` runs the compiled simulation directly. It checks all three maps, 15 starting loadouts, 12 interiors, combat, pickups, navigation and win and loss conditions.
 - `npm run test:browser` opens the standalone file in Chrome using Playwright. It checks for network requests and browser errors, then exercises settings, deployment, aiming, shooting, pausing, map changes and emulated touch controls.
+- `npm run test:multiplayer` serves the built HTML on loopback and uses separate Chrome contexts and real PeerJS signaling. It tests joining, shooting, scoring, leaving, switching to co-op, teammate movement and host shutdown. Set `FULL_ROOM=1` to check four players and rejection of a fifth. Set `GAME_URL=https://saeed-kasmani.github.io/dead-signal/` to check the published site.
 - To distribute a playable build, copy only `index.html`. The build includes all referenced assets and third-party notices. For source distribution, keep the lockfile, assets, licenses and compiled module together.
 
 ## Common build problems

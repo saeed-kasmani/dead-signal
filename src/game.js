@@ -1,3 +1,5 @@
+import { rooms } from './rooms.js'
+import { slot } from './network.js'
 import { infantryReady } from './infantry.js'
 import { loadout } from './loadout.js'
 import { guns } from './catalog.js'
@@ -202,7 +204,7 @@ $('launch').onclick = () => {
 $('guide').onclick = () => showPanel('Controls')
 $('options').onclick = () => showPanel('Settings')
 $('close').onclick = () => showPanel('')
-$('leave').onclick = () => screen('home')
+$('leave').onclick = () => (room.active ? room.leave() : screen('home'))
 for (let b of document.querySelectorAll('button'))
   if (b.id !== 'volume')
     b.addEventListener('click', () => {
@@ -223,7 +225,9 @@ function screen(next) {
     pause = mode === 'paused'
   menu.classList.toggle('played', !home)
   $('leave').hidden = home
-  $('kit').hidden = !home
+  $('kit').hidden = $('multiplayer').hidden = !home
+  $('leave').lastChild.textContent =
+    pause && room.active ? (room.guest ? 'Leave room' : 'Close room') : 'Main menu'
   document.querySelector('h1').innerHTML = home
     ? 'DEAD <b>SIGNAL</b>'
     : pause
@@ -245,9 +249,28 @@ function screen(next) {
         s[K.SCORE] +
         ' pts'
   $('deploy').querySelector('span').textContent = home ? 'Deploy' : pause ? 'Resume' : 'Play again'
+  if (pause && room.active) {
+    document.querySelector('h1').textContent = 'ONLINE'
+    $('brief').textContent = 'Match in progress. Resume to take control.'
+  }
   $('best').textContent = pad(cfg.best, 6)
 }
 screen('home')
+const room = rooms(
+  s,
+  cfg,
+  save,
+  infantryReady,
+  () => {
+    wasm.step(ptr, s.length, 1)
+    room.prepare()
+    yaw = Math.atan2(s[slot(s[K.SELF]) + K.AIM_X], -s[slot(s[K.SELF]) + K.AIM_Z])
+    pitch = 0
+    layer.wave()
+    play()
+  },
+  () => screen('home'),
+)
 function pause() {
   if (mode !== 'live') return
   s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = s[K.ADS] = s[K.TRIGGER] = 0
@@ -261,7 +284,7 @@ function lock() {
 }
 function play() {
   $('error').hidden = true
-  if (mode !== 'paused') {
+  if (mode !== 'paused' && !room.active) {
     s.fill(0)
     s[K.AIM_Z] = -1
     s[K.LEVEL] = cfg.level
@@ -272,7 +295,7 @@ function play() {
     layer.wave()
   }
   try {
-    if (scene && scene.map !== cfg.map) {
+    if (scene && scene.map !== s[K.MAP_ID]) {
       scene.dispose()
       scene = null
     }
@@ -281,6 +304,7 @@ function play() {
   } catch (e) {
     $('error').textContent = 'Could not start 3D rendering. Enable WebGL 2 in your browser. ' + e.message
     $('error').hidden = false
+    if (room.active) room.fail('Could not render the match. Check WebGL 2 support.')
     console.error(e)
     return
   }
@@ -301,6 +325,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 addEventListener('keydown', (e) => {
+  if ($('rooms').open) return
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (panel) showPanel('')
     else if (mode === 'live') pause()
@@ -398,6 +423,7 @@ addEventListener('pointerup', up)
 addEventListener('pointercancel', up)
 let distanceWalked = 0,
   foot = 0.18
+const remoteShots = new Uint32Array(K.MAX_PLAYERS)
 function step() {
   const held = (key) => Number(keys.has(key))
   look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
@@ -417,7 +443,27 @@ function step() {
     hp = s[K.HP],
     wave = s[K.WAVE],
     reload = s[K.RELOAD]
-  wasm.step(ptr, s.length, 0)
+  const advance = () => wasm.step(ptr, s.length, 0)
+  const changed = room.active ? room.tick(advance, () => wasm.step(ptr, s.length, 2)) : (advance(), true)
+  pressed = false
+  s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
+  if (!changed) return
+  if (room.active && s[K.END]) {
+    room.result()
+    return
+  }
+  if (mode !== 'live') return
+  if (room.active) {
+    for (let i = 0; i < K.MAX_PLAYERS; i++) {
+      const p = slot(i)
+      if (s[p + K.ACTIVE] && i !== s[K.SELF] && s[p + K.SHOTS] > remoteShots[i]) {
+        const dx = s[p] - s[K.PX],
+          dz = s[K.PZ] - s[p + K.PZ]
+        sound.rifle(Math.sin(Math.atan2(dx, dz) - yaw), Math.hypot(dx, dz))
+      }
+      remoteShots[i] = s[p + K.SHOTS]
+    }
+  }
   if (shelter !== s[K.INDOORS]) sound.weather(true, s[K.INDOORS])
   if (s[K.VY] === 0) {
     distanceWalked += Math.hypot(s[K.PX] - oldX, s[K.PZ] - oldZ)
@@ -427,8 +473,6 @@ function step() {
       sound.footfall(s[K.CROUCH] ? 0.24 : s[K.SPRINT] ? 0.86 : 0.55, foot)
     }
   }
-  pressed = false
-  s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
   if (wave !== s[K.WAVE]) layer.wave()
   if (shots !== s[K.SHOTS]) {
     scene.fire()
@@ -451,7 +495,7 @@ function step() {
       else sound.bolt(pan)
     }
   }
-  if (s[K.SCORE] > cfg.best) {
+  if (!room.active && s[K.SCORE] > cfg.best) {
     cfg.best = s[K.SCORE]
     save()
   }
@@ -473,9 +517,12 @@ function embers(t) {
     c.fill()
   }
 }
+function simulating() {
+  return mode === 'live' || (mode === 'paused' && room.active)
+}
 function frame(now) {
   requestAnimationFrame(frame)
-  if (mode !== 'live') {
+  if (!simulating()) {
     if (now - prev > 40) {
       embers(now)
       prev = now
@@ -485,12 +532,19 @@ function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000))
   prev = now
   acc += dt
-  while (acc >= K.DT && mode === 'live') {
+  while (acc >= K.DT && simulating()) {
     step()
     acc -= K.DT
   }
   if (mode !== 'live') return
   const camera = scene.draw(dt, yaw, pitch, cfg)
-  layer.draw(dt, camera, yaw, coarse ? buttons : null)
+  layer.draw(
+    dt,
+    camera,
+    yaw,
+    coarse ? buttons : null,
+    room.names,
+    !coarse && !document.pointerLockElement && !drag,
+  )
 }
 requestAnimationFrame(frame)

@@ -2,15 +2,27 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.3.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.4.0
 
-Dead Signal is a single-player survival shooter that runs offline in a browser. Fight through five waves of riflemen and drones, move between the yard and the buildings, and take down the command drone in the final wave.
+Dead Signal is a browser FPS with offline solo play and **online rooms for 2–4 players**. Challenge friends in a free-for-all or team up to defend the district against riflemen and drones.
 
 ![First-person firefight in the rain at Relay Station](gameplay.jpg)
 
-## Play online
+## Play with friends
 
-Open the [live game](https://saeed-kasmani.github.io/dead-signal/), choose **Map & weapons**, and press **Deploy**. No sign-in or installation is required.
+1. Open [Dead Signal](https://saeed-kasmani.github.io/dead-signal/) and choose **Multiplayer**.
+2. Choose your call sign, weapon, mode and map, then select **Create room**.
+3. Click **Copy link** and send it privately to friends. Each friend opens the link and selects **Join room**.
+4. Wait for their call signs to appear, then select **Start match**. Click inside the game to aim.
+
+| Mode | Objective | Respawn |
+| --- | --- | --- |
+| Versus | First player to 10 kills wins | 3 seconds |
+| Co-op | Clear five waves together, with friendly fire off | 5 seconds if a teammate survives |
+
+The host runs the match and must keep the game tab active. Rooms use WebRTC and require internet access. Share links only with trusted friends. See the [multiplayer guide](docs/PLAYING.md#online-rooms) for connection help, privacy details and rematches.
+
+For solo play, choose **Map & weapons** and press **Deploy**. No sign-in is required.
 
 ## Play offline
 
@@ -53,4 +65,4 @@ npm test
 npm run test:browser
 ```
 
-The browser test requires Google Chrome. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.
+The browser tests require Google Chrome. Run `npm run test:multiplayer` separately with an internet connection to exercise a real room. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.

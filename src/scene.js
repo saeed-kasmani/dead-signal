@@ -531,7 +531,9 @@ export function createScene(canvas, s) {
     glow(beam, 0, 0, 0.56, 0xff9428, 0.24)
     return beam
   })
-  const enemies = []
+  const enemies = [],
+    teammates = [],
+    rivals = []
   const sparks = []
   const sparkMaterial = flat(0xffbf52)
   const hot = flat(0xff5421)
@@ -682,6 +684,21 @@ export function createScene(canvas, s) {
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     muzzleLight.intensity = 0
+    for (const team of [teammates, rivals]) for (const d of team) if (d) d.g.visible = false
+    if (s[K.ONLINE])
+      for (let i = 0; i < K.MAX_PLAYERS; i++) {
+        const p = K.PLAYERS + i * K.PLAYER_SIZE
+        if (i === s[K.SELF] || !s[p + K.ACTIVE]) continue
+        const ally = s[K.ONLINE] === 2
+        const d = ((ally ? teammates : rivals)[i] ??= soldier(scene, map, glow, ally))
+        const a = K.AVATARS + i * K.STRIDE
+        const t = K.TACTICS + (15 + i) * K.RECORD
+        s[t + K.DUCK] = s[p + K.LOWER] / 0.72
+        s[t + K.MOVING] = s[p + K.INVENTORY + K.PACE - K.SMG_MAG]
+        s[t + K.TRACER] = s[p + K.SHOTS] > (d.shots || 0) ? 0.09 : Math.max(0, s[t + K.TRACER] - dt)
+        d.shots = s[p + K.SHOTS]
+        d.pose(s, a, 15 + i, dt, p)
+      }
     for (let i = 0; i < K.SLOTS; i++) {
       const a = K.ENEMIES + i * K.STRIDE
       let d = enemies[i]

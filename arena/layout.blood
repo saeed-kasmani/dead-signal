@@ -94,3 +94,18 @@ pub const RELOAD_LENGTH: u64 = 926
 pub const PACE: u64 = 928
 pub const TRAVEL: u64 = 929
 pub const SHOT_SCORE: u64 = 930
+
+// Room state. Each player's first 45 fields mirror the solo layout.
+pub const ONLINE: u64 = 45
+pub const SELF: u64 = 46
+pub const RESPAWN: u64 = 47
+pub const ACTIVE: u64 = 48
+pub const WINNER: u64 = 49
+pub const SHIELD: u64 = 50
+pub const INVENTORY: u64 = 51
+pub const PLAYERS: u64 = 2600
+pub const PLAYER_SIZE: u64 = 64
+pub const MAX_PLAYERS: u64 = 4
+pub const AVATARS: u64 = 720
+pub const GOAL: f64 = 10.0
+pub const INPUT_ACK: u64 = 62

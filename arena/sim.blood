@@ -60,7 +60,7 @@ priv fn inside(s: [f64], x: f64, y: f64, z: f64, r: f64) -> bool {
     false
 }
 
-priv fn move_player(mut s: [f64]) {
+priv fn move_player(mut s: [f64], predict: bool) {
     let old_x = s[PX]
     let old_z = s[PZ]
     let x = s[AIM_X]
@@ -98,10 +98,10 @@ priv fn move_player(mut s: [f64]) {
             }
         }
     }
+    if predict { return }
     s[PICKUP] = 0.0
     for i in 0..4u64 {
         let p = SUPPLY + i*3
-        s[p+2] = tick(s[p+2])
         if s[p+2] > 0.0 || sq(s[p]-s[PX])+sq(s[p+1]-s[PZ]) > 2.25 { continue }
         if i%2 == 0 && s[HP] < 100.0 {
             s[HP] = smaller(100.0,s[HP]+35.0)
@@ -201,8 +201,11 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
     let distance = obstruction(s,s[PX],s[EYE],s[PZ],dx,dy,dz)
     let target = 0u64
     let critical = false
-    for i in 0..SLOTS {
-        let a = ENEMIES+i*STRIDE
+    let versus = s[ONLINE] == 1.0
+    let count = if versus { MAX_PLAYERS } else { SLOTS }
+    for i in 0..count {
+        let a = (if versus { AVATARS } else { ENEMIES })+i*STRIDE
+        if versus && (i.to_f64() == s[SELF] || s[player(i)+ACTIVE] == 0.0 || s[player(i)+SHIELD] > 0.0) { continue }
         if s[a+3] <= 0.0 { continue }
         let x = s[a]-s[PX]
         let y = s[a+1]-s[EYE]
@@ -210,8 +213,9 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
         if s[a+4] == SOLDIER {
             // The head, torso and legs follow the stance. Test each against
             // solid geometry first so the player cannot hit a hidden target.
+            let foot = if versus { s[a+5] } else { 0.0 }
             for j in 0..5u64 {
-                let h = if j == 0 { s[a+1]+0.17 } else { (s[a+1]-0.14)*(1.0-(j-1).to_f64()*0.27) }
+                let h = if j == 0 { s[a+1]+0.17 } else { foot+(s[a+1]-foot-0.14)*(1.0-(j-1).to_f64()*0.27) }
                 let radius = if j == 0 { 0.198 } else if j <= 2 { 0.316 } else { 0.26 }
                 let v = h-s[EYE]
                 let along = x*dx+v*dy+z*dz
@@ -248,6 +252,18 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
         s[IMPACT] = distance
     }
     s[target+9] = 0.085
+    if versus {
+        let victim = player((target-AVATARS)/STRIDE)
+        s[victim+HP] = larger(0.0,s[target+3])
+        s[victim+INVULN] = 0.16
+        s[victim+DMG_X] = -dx
+        s[victim+DMG_Z] = -dz
+        if s[target+3] <= 0.0 {
+            s[victim+RESPAWN] = 3.0
+            s[KILLS] += 1.0
+        }
+        return
+    }
     if s[target+3] <= 0.0 {
         s[LEFT] -= 1.0
         s[KILLS] += 1.0
@@ -327,7 +343,9 @@ priv fn attack(mut s: [f64], a: u64) {
 }
 
 priv fn projectiles(mut s: [f64]) {
-    s[INVULN] = tick(s[INVULN])
+    let coop = s[ONLINE] == 2.0
+    let count = if coop { MAX_PLAYERS } else { 1u64 }
+    if !coop { s[INVULN] = tick(s[INVULN]) }
     for i in 0..32u64 {
         let p = BOLTS+i*8
         if s[p+6] <= 0.0 { continue }
@@ -345,23 +363,53 @@ priv fn projectiles(mut s: [f64]) {
         let z = s[p+2]
         if y < 0.0 || x*x > sq(LIMIT) || z*z > sq(LIMIT) || inside(s,x,y,z,0.08) {
             s[p+6] = 0.0
-        } else if sq(x-s[PX])+sq(z-s[PZ]) < 0.36 && y < s[EYE]+0.19 && y > s[EYE]+s[LOWER]-1.65 {
+            continue
+        }
+        for j in 0..count {
+            let q = if coop { player(j) } else { 0u64 }
+            if coop && (s[q+ACTIVE] == 0.0 || s[q+HP] <= 0.0) { continue }
+            if sq(x-s[q+PX])+sq(z-s[q+PZ]) >= 0.36 || y >= s[q+EYE]+0.19 || y <= s[q+EYE]+s[q+LOWER]-1.65 { continue }
             s[p+6] = 0.0
-            if s[INVULN] == 0.0 {
-                s[HP] = larger(0.0,s[HP]-s[p+7])
-                s[INVULN] = 0.42
-                s[DMG_X] = -s[p+3]
-                s[DMG_Z] = -s[p+5]
+            if s[q+INVULN] == 0.0 && s[q+SHIELD] == 0.0 {
+                s[q+HP] = larger(0.0,s[q+HP]-s[p+7])
+                s[q+INVULN] = 0.42
+                s[q+DMG_X] = -s[p+3]
+                s[q+DMG_Z] = -s[p+5]
+                if coop && s[q+HP] == 0.0 { s[q+RESPAWN] = 5.0 }
             }
+            break
         }
     }
 }
 
 @export("step")
 pub fn step(mut s: [f64], init: f64) {
-    if init > 0.0 { reset(mut s) }
+    // Guests can predict local movement without collecting supplies or
+    // advancing any timers, weapons or enemies in the replicated world.
+    if init == 2.0 {
+        if s[HP] > 0.0 { move_player(mut s,true) }
+        return
+    }
+    let online = s[ONLINE] > 0.0
+    if init > 0.0 {
+        reset(mut s)
+        if online {
+            for i in 0..MAX_PLAYERS {
+                if s[player(i)+ACTIVE] > 0.0 {
+                    deploy_player(mut s,i)
+                    update_avatar(mut s,i)
+                }
+            }
+            focus(mut s,0,false)
+        }
+    }
     if s[END] != 0.0 { return }
     s[ELAPSED] += DT
+    for i in 0..4u64 { s[SUPPLY+i*3+2] = tick(s[SUPPLY+i*3+2]) }
+    if s[ONLINE] == 1.0 {
+        multiplayer_step(mut s)
+        return
+    }
     s[BREAK_TIME] = tick(s[BREAK_TIME])
     if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
         s[WAVE] += 1.0
@@ -371,14 +419,21 @@ pub fn step(mut s: [f64], init: f64) {
     }
     s[SPAWN_TIMER] = tick(s[SPAWN_TIMER])
     if s[TO_SPAWN] > 0.0 && s[SPAWN_TIMER] == 0.0 { spawn(mut s) }
-    move_player(mut s)
-    s[INDOORS] = if indoors(s,s[PX],s[PZ]) { 1.0 } else { 0.0 }
-    weapons(mut s)
+    if online {
+        multiplayer_step(mut s)
+        if s[END] != 0.0 { return }
+    } else {
+        move_player(mut s,false)
+        s[INDOORS] = if indoors(s,s[PX],s[PZ]) { 1.0 } else { 0.0 }
+        weapons(mut s)
+    }
     for i in 0..SLOTS {
         let a = ENEMIES+i*STRIDE
         if s[a+3] <= 0.0 { continue }
+        if online { closest_player(mut s,a) }
         if s[a+4] == SOLDIER { infantry(mut s,a,i) } else { attack(mut s,a) }
     }
+    if online { focus(mut s,0,false) }
     if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
         for i in 0..32u64 { s[BOLTS+i*8+6] = 0.0 }
         s[SCORE] += 250.0
@@ -387,9 +442,15 @@ pub fn step(mut s: [f64], init: f64) {
             return
         }
         s[BREAK_TIME] = 5.0
-        s[HP] = smaller(100.0,s[HP]+20.0)
-        restock(mut s,0.75)
+        let count = if online { MAX_PLAYERS } else { 1u64 }
+        for i in 0..count {
+            if online { focus(mut s,i,false) }
+            if s[HP] <= 0.0 { continue }
+            s[HP] = smaller(100.0,s[HP]+20.0)
+            restock(mut s,0.75)
+            if online { focus(mut s,i,true) }
+        }
     }
     projectiles(mut s)
-    if s[HP] == 0.0 { s[END] = -1.0 }
+    if online { focus(mut s,0,false) } else if s[HP] == 0.0 { s[END] = -1.0 }
 }

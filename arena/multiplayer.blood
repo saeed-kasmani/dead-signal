@@ -1,0 +1,116 @@
+namespace arena;
+
+// Only the host advances the world. Reuse the solo controller and arsenal by
+// switching the current player, leaving map, waves and enemy state shared.
+priv fn player(id: u64) -> u64 { PLAYERS+id*PLAYER_SIZE }
+
+priv fn focus(mut s: [f64], id: u64, save: bool) {
+    let p = player(id)
+    s[SELF] = id.to_f64()
+    for i in 0..62u64 {
+        if (i >= WAVE && i <= SCORE) || (i >= BREAK_TIME && i <= SPAWN_TIMER) || i == LEVEL || i == MAP_ID || i == ONLINE || i == SELF || i == WINNER { continue }
+        let j = if i >= INVENTORY { SMG_MAG+(i-INVENTORY) } else { i }
+        if save { s[p+i] = s[j] } else { s[j] = s[p+i] }
+    }
+}
+
+priv fn deploy_player(mut s: [f64], id: u64) {
+    let p = player(id)
+    let x: [f64; 4] = [0.0,0.0,-15.0,15.0]
+    let z: [f64; 4] = [14.0,-14.0,0.0,0.0]
+    s[p+PX] = if s[ONLINE] == 1.0 { x[id] } else { id.to_f64()*1.6-2.4 }
+    s[p+PZ] = if s[ONLINE] == 1.0 { z[id] } else { 12.0 }
+    s[p+EYE] = 1.65
+    s[p+VY] = 0.0
+    s[p+LOWER] = 0.0
+    s[p+INDOORS] = 0.0
+    s[p+HP] = 100.0
+    s[p+RESPAWN] = 0.0
+    s[p+SHIELD] = 2.0
+    s[p+MAG] = 30.0
+    s[p+STOCK] = 120.0
+    s[p+SIDE] = 12.0
+    s[p+RELOAD] = 0.0
+    s[p+COOLDOWN] = 0.0
+    let m = p+INVENTORY
+    s[m] = 40.0
+    s[m+1] = 6.0
+    s[m+2] = 10.0
+    s[m+3] = 160.0
+    s[m+4] = 24.0
+    s[m+5] = 40.0
+}
+
+priv fn update_avatar(mut s: [f64], id: u64) {
+    let p = player(id)
+    let a = AVATARS+id*STRIDE
+    s[a] = s[p+PX]
+    s[a+1] = s[p+EYE]-0.12
+    s[a+2] = s[p+PZ]
+    s[a+3] = s[p+HP]
+    s[a+4] = SOLDIER
+    s[a+5] = s[p+EYE]+s[p+LOWER]-1.65
+    s[a+9] = tick(s[a+9])
+}
+
+priv fn closest_player(mut s: [f64], a: u64) {
+    let nearest = 10000.0
+    let target = 0u64
+    for i in 0..MAX_PLAYERS {
+        let p = player(i)
+        if s[p+ACTIVE] == 0.0 || s[p+HP] <= 0.0 { continue }
+        let cost = sq(s[p+PX]-s[a])+sq(s[p+PZ]-s[a+2])
+        if cost < nearest {
+            nearest = cost
+            target = i
+        }
+    }
+    if s[a+4] == SOLDIER { s[a+7] = target.to_f64() }
+    focus(mut s,target,false)
+}
+
+priv fn multiplayer_step(mut s: [f64]) {
+    for j in STRAFE..LOWER { s[PLAYERS+j] = s[j] }
+    let living = 0u64
+    for i in 0..MAX_PLAYERS {
+        let p = player(i)
+        if s[p+ACTIVE] == 0.0 { continue }
+        if s[p+HP] > 0.0 { living += 1 }
+    }
+    if living == 0 && s[ONLINE] == 2.0 {
+        s[END] = -1.0
+        return
+    }
+    // Move everyone before resolving shots, so each ray sees this tick's poses.
+    for i in 0..MAX_PLAYERS {
+        let p = player(i)
+        if s[p+ACTIVE] == 0.0 { continue }
+        s[p+PICKUP] = 0.0
+        if s[p+HP] <= 0.0 {
+            s[p+RESPAWN] = tick(s[p+RESPAWN])
+            if s[p+RESPAWN] == 0.0 { deploy_player(mut s,i) }
+        }
+        if s[p+HP] > 0.0 {
+            focus(mut s,i,false)
+            s[SHIELD] = tick(s[SHIELD])
+            s[INVULN] = tick(s[INVULN])
+            move_player(mut s,false)
+            s[INDOORS] = if indoors(s,s[PX],s[PZ]) { 1.0 } else { 0.0 }
+            focus(mut s,i,true)
+        }
+        update_avatar(mut s,i)
+    }
+    for i in 0..MAX_PLAYERS {
+        let p = player(i)
+        if s[p+ACTIVE] == 0.0 || s[p+HP] <= 0.0 { continue }
+        focus(mut s,i,false)
+        weapons(mut s)
+        focus(mut s,i,true)
+        if s[KILLS] >= GOAL && s[ONLINE] == 1.0 {
+            s[WINNER] = i.to_f64()
+            s[END] = 1.0
+            break
+        }
+    }
+    focus(mut s,0,false)
+}
