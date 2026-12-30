@@ -1,0 +1,27 @@
+namespace arena;
+
+// Evaluate objectives once per simulation tick. The current task alone can
+// earn progress. Time in a marked zone is banked when the player steps out.
+priv fn mission(mut s: [f64], kills: f64, left: f64) {
+    let task = TASKS+3*s[TASK_INDEX].to_u64()
+    let kind = s[task]
+    if kind == REACH || kind == HOLD {
+        let room = ROOMS+4*(s[task+2].to_u64()-1)
+        if sq(s[PX]-s[room])+sq(s[PZ]-s[room+1]) <= 9.0 {
+            s[TASK_VALUE] += if kind == REACH { 1.0 } else { DT }
+        }
+    } else if kind == SURVIVE {
+        s[TASK_VALUE] += DT
+    } else if kind == ELIMINATE {
+        s[TASK_VALUE] += s[KILLS]-kills
+    } else if kind == CLEAR && left > 0.0 && s[LEFT] == 0.0 {
+        s[TASK_VALUE] += 1.0
+    } else if kind == COMMAND && s[ENEMIES+4] == 3.0 && s[ENEMIES+3] <= 0.0 {
+        s[TASK_VALUE] = 1.0
+    }
+    if s[TASK_VALUE]+0.000001 >= s[task+1] {
+        s[TASK_INDEX] += 1.0
+        s[TASK_VALUE] = 0.0
+        if s[TASK_INDEX] >= s[TASK_COUNT] { s[END] = 1.0 }
+    }
+}

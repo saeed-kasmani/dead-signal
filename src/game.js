@@ -1,10 +1,12 @@
+import { campaign } from './campaign.js'
+import { episodes, series, describe, setupEpisode } from './missions.js'
 import { gyroscope } from './gyro.js'
 import { touchLayout } from './touch.js'
 import { rooms } from './rooms.js'
 import { slot } from './network.js'
 import { infantryReady } from './infantry.js'
 import { loadout } from './loadout.js'
-import { guns } from './catalog.js'
+import { guns, maps } from './catalog.js'
 import { createScene } from './scene.js'
 import { hud, pad } from './hud.js'
 import { audio } from './sound.js'
@@ -30,10 +32,10 @@ const ptr = wasm.blood_alloc(K.STATE_SIZE * 8, 8)
 const s = new Float64Array(wasm.memory.buffer, ptr, K.STATE_SIZE)
 // A soldier must never be rendered or allowed to fire before the
 // skinned mesh and its embedded textures are ready.
-$('deploy').disabled = $('launch').disabled = true
+$('campaign').disabled = $('deploy').disabled = $('launch').disabled = true
 infantryReady
   .then(() => {
-    $('deploy').disabled = $('launch').disabled = false
+    $('campaign').disabled = $('deploy').disabled = $('launch').disabled = false
   })
   .catch((error) => {
     $('error').hidden = false
@@ -230,6 +232,12 @@ function showPanel(name) {
   document.querySelector('#panel h2').textContent = name
 }
 loadout(cfg, save)
+let episode = null
+const story = campaign(cfg, (selected) => {
+  episode = selected
+  play()
+})
+$('campaign').onclick = () => story.open()
 $('kit').onclick = () => showPanel('Map & weapons')
 $('done').onclick = () => showPanel('')
 $('launch').onclick = () => {
@@ -248,6 +256,8 @@ for (let b of document.querySelectorAll('button'))
     })
 function screen(next) {
   if (touch?.dialog.open) touch.dialog.close()
+  if (story.dialog.open) story.dialog.close()
+  if (next === 'home') episode = null
   sound.weather(false)
   mode = next
   showPanel('')
@@ -262,7 +272,14 @@ function screen(next) {
     pause = mode === 'paused'
   menu.classList.toggle('played', !home)
   $('leave').hidden = home
-  $('kit').hidden = $('multiplayer').hidden = !home
+  $('campaign').hidden = $('kit').hidden = $('multiplayer').hidden = !home
+  menu.classList.toggle('mission', !!episode)
+  const site = maps[episode?.map ?? cfg.map]
+  $('siteName').textContent = site.name.toUpperCase()
+  $('siteNo').textContent = site.sector
+  document.querySelector('#home .eyebrow').textContent = episode
+    ? series[episode.map].name.toUpperCase() + ' / EP 0' + (episode.index + 1)
+    : 'SURVIVAL FPS'
   $('leave').lastChild.textContent =
     pause && room.active ? (room.guest ? 'Leave room' : 'Close room') : 'Main menu'
   document.querySelector('h1').innerHTML = home
@@ -286,6 +303,24 @@ function screen(next) {
         s[K.SCORE] +
         ' pts'
   $('deploy').querySelector('span').textContent = home ? 'Deploy' : pause ? 'Resume' : 'Play again'
+  if (episode) {
+    const won = mode === 'won'
+    const last = episode.index === series[episode.map].episodes.length - 1
+    const info = won ? story.complete(episode) : describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE])
+    if (!pause)
+      document.querySelector('h1').innerHTML = won
+        ? (last ? 'SERIES' : 'EPISODE') + ' <b>CLEAR</b>'
+        : 'MISSION <b>FAILED</b>'
+    $('brief').textContent = episode.name + '  /  ' + info
+    $('deploy').querySelector('span').textContent = pause
+      ? 'Resume'
+      : won
+        ? last
+          ? 'Campaign'
+          : 'Next episode'
+        : 'Retry episode'
+    $('leave').lastChild.textContent = 'Main menu'
+  }
   if (pause && room.active) {
     document.querySelector('h1').textContent = 'ONLINE'
     $('brief').textContent = 'Match in progress. Resume to take control.'
@@ -300,6 +335,7 @@ const room = rooms(
   infantryReady,
   () => {
     wasm.step(ptr, s.length, 1)
+    episode = null
     room.prepare()
     yaw = Math.atan2(s[slot(s[K.SELF]) + K.AIM_X], -s[slot(s[K.SELF]) + K.AIM_Z])
     pitch = 0
@@ -328,6 +364,7 @@ function play() {
     s[K.LEVEL] = cfg.level
     s[K.MAP_ID] = cfg.map
     s[K.GUN] = cfg.gun
+    if (episode) setupEpisode(s, K, episode)
     wasm.step(ptr, s.length, 1)
     yaw = pitch = 0
     layer.wave()
@@ -340,6 +377,7 @@ function play() {
     scene ??= createScene(canvas, s)
     scene.draw(0.25, yaw, pitch, cfg)
   } catch (e) {
+    if (mode === 'home') episode = null
     $('error').textContent = 'Could not start 3D rendering. Enable WebGL 2 in your browser. ' + e.message
     $('error').hidden = false
     if (room.active) room.fail('Could not render the match. Check WebGL 2 support.')
@@ -358,7 +396,14 @@ function play() {
   acc = 0
   prev = performance.now()
 }
-$('deploy').onclick = play
+$('deploy').onclick = () => {
+  if (episode && mode === 'won') {
+    const id = episodes.indexOf(episode) + 1
+    const next = episodes[id]?.map === episode.map ? id : undefined
+    screen('home')
+    story.open(next)
+  } else play()
+}
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement) pause()
 })
@@ -367,7 +412,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 addEventListener('keydown', (e) => {
-  if ($('rooms').open || touch?.dialog.open) return
+  if ($('rooms').open || story.dialog.open || touch?.dialog.open) return
   if (room.active && mode === 'live' && e.code === 'Tab') {
     e.preventDefault()
     room.showBoard(true)
@@ -419,7 +464,9 @@ canvas.onpointerdown = (e) => {
   if (e.pointerType === 'touch' && touch) {
     const x = e.clientX,
       y = e.clientY
-    let { label: type, r } = touch.hit(x, y)
+    const button = touch.hit(x, y)
+    const r = button.r
+    let type = button.action ?? button.label
     if (type === 'MOVE' && touch.stick) type = 'LOOK'
     const finger = { x, y, type, r, travel: Math.max(20, (r * 5) / 6), dx: 0, dy: 0 }
     fingers.set(e.pointerId, finger)
@@ -535,6 +582,7 @@ function step() {
   const oldX = s[K.PX],
     oldZ = s[K.PZ]
   const shelter = s[K.INDOORS]
+  const task = s[K.TASK_INDEX]
   const shots = s[K.SHOTS],
     hp = s[K.HP],
     wave = s[K.WAVE],
@@ -572,6 +620,7 @@ function step() {
     }
   }
   if (wave !== s[K.WAVE]) layer.wave()
+  if (episode && task !== s[K.TASK_INDEX] && !s[K.END]) layer.message('OBJECTIVE COMPLETE')
   if (shots !== s[K.SHOTS]) {
     if (cfg.blood && scene.hit(0)) splash = true
     scene.fire()
@@ -640,6 +689,6 @@ function frame(now) {
   }
   if (mode !== 'live') return
   const camera = scene.draw(dt, yaw, pitch, cfg)
-  layer.draw(dt, camera, yaw, touch, room.names, !coarse && !document.pointerLockElement && !drag)
+  layer.draw(dt, camera, yaw, touch, room.names, !coarse && !document.pointerLockElement && !drag, episode)
 }
 requestAnimationFrame(frame)

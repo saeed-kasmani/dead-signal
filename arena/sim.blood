@@ -438,7 +438,7 @@ pub fn step(mut s: [f64], init: f64) {
         return
     }
     s[BREAK_TIME] = tick(s[BREAK_TIME])
-    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
+    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 && s[WAVE] < 5.0 {
         s[WAVE] += 1.0
         s[LEFT] = s[WAVE]+3.0
         s[TO_SPAWN] = s[LEFT]
@@ -446,6 +446,9 @@ pub fn step(mut s: [f64], init: f64) {
     }
     s[SPAWN_TIMER] = tick(s[SPAWN_TIMER])
     if s[TO_SPAWN] > 0.0 && s[SPAWN_TIMER] == 0.0 { spawn(mut s) }
+    let kills = s[KILLS]
+    let left = s[LEFT]
+    let campaign = !online && s[TASK_COUNT] > 0.0
     if online {
         multiplayer_step(mut s)
         if s[END] != 0.0 { return }
@@ -461,11 +464,12 @@ pub fn step(mut s: [f64], init: f64) {
         if s[a+4] == SOLDIER { infantry(mut s,a,i) } else { attack(mut s,a) }
     }
     if online { focus(mut s,0,false) }
-    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 {
+    // Campaign extraction remains playable after the last enemy falls.
+    if s[LEFT] == 0.0 && s[BREAK_TIME] == 0.0 && left > 0.0 {
         for i in 0..32u64 { s[BOLTS+i*8+6] = 0.0 }
         s[SCORE] += 250.0
         if s[WAVE] == 5.0 {
-            s[END] = 1.0
+            if campaign { mission(mut s,kills,left) } else { s[END] = 1.0 }
             return
         }
         s[BREAK_TIME] = 5.0
@@ -480,4 +484,5 @@ pub fn step(mut s: [f64], init: f64) {
     }
     projectiles(mut s)
     if online { focus(mut s,0,false) } else if s[HP] == 0.0 { s[END] = -1.0 }
+    else if campaign { mission(mut s,kills,left) }
 }

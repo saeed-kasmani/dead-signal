@@ -1,3 +1,4 @@
+import { describe } from './missions.js'
 import { guns } from './catalog.js'
 import { Vector3 } from 'three'
 const K = STATE_OFFSETS
@@ -39,7 +40,7 @@ export function hud(canvas, s) {
               (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
       )
   }
-  function draw(dt, camera, yaw, touch, names, free) {
+  function draw(dt, camera, yaw, touch, names, free, episode) {
     c.clearRect(0, 0, W, H)
     const red = '#ff4142',
       white = '#f4f5f0',
@@ -186,10 +187,68 @@ export function hud(canvas, s) {
         c.restore()
       }
     }
-    rect(x - 105, 25, 210, 46, dark)
-    rect(x - 105, 25, 4, 46, red)
+    if (!episode) {
+      rect(x - 105, 25, 210, 46, dark)
+      rect(x - 105, 25, 4, 46, red)
+    }
     const versus = s[K.ONLINE] === 1 || tdm
-    if (tdm) {
+    if (episode) {
+      const index = s[K.TASK_INDEX],
+        goal = episode.goals[index]
+      const tint = '#77f6e2'
+      const mid = Math.max(x, 275)
+      const width = Math.min(340, 2 * (mid - 158), 2 * (w - mid - 24))
+      const title = goal ? describe(goal, s[K.TASK_VALUE]).toUpperCase() : 'OBJECTIVES COMPLETE'
+      rect(mid - width / 2, 17, width, 67, dark)
+      text(
+        'EP ' + pad(episode.index + 1) + '  /  ' + episode.name.toUpperCase(),
+        mid,
+        39,
+        14,
+        tint,
+        'center',
+        'Plex',
+      )
+      text(title, mid, 67, Math.min(24, width / 11), white, 'center')
+      const fraction = goal ? s[K.TASK_VALUE] / goal[1] : 0
+      rect(mid - width / 2, 81, width, 3, '#fff4')
+      rect(mid - width / 2, 81, (width * (index + fraction)) / episode.goals.length, 3, tint)
+      if (goal?.[2]) {
+        const room = K.ROOMS + (goal[2] - 1) * 4
+        const dx = s[room] - s[K.PX],
+          dz = s[room + 1] - s[K.PZ]
+        const distance = Math.hypot(dx, dz)
+        const angle = Math.atan2(dx, -dz) - yaw
+        const l = Math.min(54, distance * 2.45)
+        const diamond = (u, v, r) => {
+          c.save()
+          c.translate(u, v)
+          c.rotate(Math.PI / 4)
+          rect(-r - 2, -r - 2, r * 2 + 4, r * 2 + 4, dark)
+          rect(-r, -r, r * 2, r * 2, tint)
+          rect(2 - r, 2 - r, r * 2 - 4, r * 2 - 4, dark)
+          c.restore()
+        }
+        diamond(rx + l * Math.sin(angle), ry - l * Math.cos(angle), 6)
+        if (distance > 3) {
+          const target = new Vector3(s[room], 2.45, s[room + 1]).project(camera)
+          const side = Math.sign(Math.sin(angle)) || 1
+          const off = target.z > 1 || Math.abs(target.x) > 0.82
+          const u = off ? x + side * x * 0.77 : x + x * target.x
+          const v = off ? h * 0.38 : Math.max(115, Math.min(h * 0.64, y - y * target.y))
+          diamond(u, v, 9)
+          rect(u - 37, v + 16, 74, 23, dark)
+          text(
+            (off && side < 0 ? '‹ ' : '') + Math.ceil(distance) + ' m' + (off && side > 0 ? ' ›' : ''),
+            u,
+            v + 33,
+            17,
+            tint,
+            'center',
+          )
+        } else text('IN ZONE', mid, 106, 18, tint, 'center')
+      }
+    } else if (tdm) {
       text('ATLAS  ' + s[K.TEAM_SCORE], x - 94, 54, 18, '#61e3ee')
       text('/ ' + K.TEAM_GOAL, x, 54, 13, white, 'center', 'Plex')
       text(s[K.TEAM_SCORE + 1] + '  VIPER', x + 94, 54, 18, '#ff956f', 'right')
@@ -330,7 +389,7 @@ export function hud(canvas, s) {
       rect(x - 50, y + 94, 100, 3, dark)
       rect(x - 50, y + 94, 100 * (1 - s[K.RELOAD] / s[K.RELOAD_LENGTH]), 3, white)
     } else if (!ammo) text('OUT OF AMMO   /   SWITCH WEAPON', x, y + 85, 18, gold, 'center')
-    if (!versus && (s[K.BREAK_TIME] > 0 || banner > 0)) {
+    if (!episode && !versus && (s[K.BREAK_TIME] > 0 || banner > 0)) {
       const msg = s[K.BREAK_TIME]
         ? 'WAVE CLEAR   /   NEXT IN ' + Math.ceil(s[K.BREAK_TIME])
         : s[K.WAVE] === 5
@@ -341,12 +400,11 @@ export function hud(canvas, s) {
     }
     if (touch) {
       for (const b of touch.buttons) {
+        const action = b.action ?? b.label
         const stick = b.label === 'MOVE' ? touch.stick : null
         const active =
           stick ||
-          { FIRE: s[K.TRIGGER], ADS: s[K.ADS], DUCK: s[K.CROUCH], LOAD: s[K.RELOAD], JUMP: s[K.VY] }[
-            b.label
-          ]
+          { FIRE: s[K.TRIGGER], ADS: s[K.ADS], DUCK: s[K.CROUCH], LOAD: s[K.RELOAD], JUMP: s[K.VY] }[action]
         const u = (stick?.x ?? b.x) / R,
           v = (stick?.y ?? b.y) / R,
           r = b.r / R
@@ -365,7 +423,7 @@ export function hud(canvas, s) {
           if (s[K.SPRINT]) text('SPRINT', u, v - r - 9, 16, '#7cf4e3', 'center')
         } else {
           const font = Math.max(10, Math.min(19, b.r * 0.42)) / R
-          text(b.label, u, v + font * 0.34, font, white, 'center')
+          text(action, u, v + font * 0.34, font, white, 'center')
         }
       }
     }

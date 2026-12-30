@@ -126,3 +126,15 @@ pub const ON_TARGET: u64 = 54
 pub const GUIDE_X: u64 = 55
 pub const GUIDE_Y: u64 = 56
 pub const GUIDE_Z: u64 = 57
+
+// Solo campaign. Each objective stores kind, amount and building number.
+pub const TASK_COUNT: u64 = 936
+pub const TASK_INDEX: u64 = 937
+pub const TASK_VALUE: u64 = 938
+pub const TASKS: u64 = 939
+pub const REACH: f64 = 1.0
+pub const HOLD: f64 = 2.0
+pub const ELIMINATE: f64 = 3.0
+pub const SURVIVE: f64 = 4.0
+pub const COMMAND: f64 = 5.0
+pub const CLEAR: f64 = 6.0

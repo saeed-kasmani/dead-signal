@@ -8,6 +8,26 @@ Open the downloaded `index.html`, choose **Map & weapons**, then select **Deploy
 
 Your selection is saved locally when storage is available. All five weapons stay available during each run. Pause and select **Main menu** to start a fresh run on another map.
 
+## Solo campaign
+
+Choose **Campaign** from the main menu. Pick a series, preview the episode goals and tap **Start episode**. Every series starts unlocked. Finish its episodes in order to earn the series completion mark. To change your starting weapon, choose **Map & weapons**, select a weapon, then go back to **Campaign**. Each episode sets its own map and starting wave.
+
+| Series and map | Episode | Goals in order |
+| --- | --- | --- |
+| Dead Air · Relay Station | 01 First Contact | Eliminate 2 enemies, then reach Building 03. |
+| | 02 Power Cycle | Hold Building 02 for 8 seconds, then reach Building 01. |
+| | 03 Trace Route | Eliminate 6 enemies, then hold Building 04 for 10 seconds. |
+| Dust Trail · Sunfall Ruins | 01 Dead Drop | Reach Building 03, go to Building 02 and hold it for 6 seconds. |
+| | 02 Ambush | Clear 2 waves, then reach Building 04. |
+| | 03 Cipher Run | Hold Building 01 for 12 seconds, then reach Building 03. |
+| Whiteout · Frost Array | 01 Cold Front | Survive for 35 seconds, then reach Building 03. |
+| | 02 Chain Reaction | Hold Buildings 02, 04 and 01 in order for 8 seconds each. |
+| | 03 Final Signal | Destroy the command drone, then extract at Building 03. |
+
+Follow the turquoise diamond on the radar and in the world. The distance is measured to the center of the numbered building. Move within three meters of that point to reach it. A hold timer counts down only while **IN ZONE** is shown. Stepping out pauses it and returning resumes it.
+
+Pause to check your current objective. After a defeat, **Retry episode** restarts that episode. Completed episodes are saved in this browser on this device when local storage is available. Select a checked episode to replay it. Leaving an unfinished episode resets its objectives.
+
 ## Online rooms
 
 **Hosting.** Open the [live game](https://saeed-kasmani.github.io/dead-signal/) and select **Multiplayer**. Choose a call sign and starting weapon. Select **Team Deathmatch**, **Versus** or **Co-op**, pick a map, then choose **Create room**. Use **Copy link** to share the invite privately. If clipboard access is blocked, select and copy the link manually. Start once everyone appears in the roster. The host's difficulty setting applies to co-op.
@@ -87,7 +107,7 @@ Click the game to capture the mouse again if the browser releases it. If capture
 
 ## Phone controls
 
-For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag **FIRE** to aim while shooting. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
+For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag either **FIRE** button to aim while shooting. The two buttons share one weapon. If you press both, firing continues until you release both. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
 
 Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. In every mode, tap **FIRE** for a single shot or hold it to keep shooting. Aiming alone never fires a shot.
 
@@ -102,7 +122,7 @@ Open **Settings** from the main menu or tap **II → Settings** while playing. T
 ### Save your layout
 
 1. Select **Controls → Edit layout** or **Settings → Edit layout**. You can also open these menus after tapping **II** in a match. Online matches continue while you edit.
-2. Drag a button to reposition it. Select any button or use the menu to choose one, then move the slider to change its diameter. The dashed controls are for online scores and voice. Move the toolbar with the double arrow if it covers a target.
+2. Drag a button to reposition it. **Fire 1** and **Fire 2** each have their own position and diameter. Select any button or use the menu to choose one, then move the slider to change its diameter. The dashed controls are for online scores and voice. Move the toolbar with the double arrow if it covers a target.
 3. Use **Flip sides** to mirror the main controls and movement area. **Reset** restores the current orientation's defaults. **Cancel** discards pending changes.
 4. Tap **Save layout**. Portrait and landscape layouts are stored separately in this browser on this device. If storage is blocked, the changes last for this session.
 

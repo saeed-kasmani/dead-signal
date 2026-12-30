@@ -5,7 +5,8 @@ const key = 'dead-signal.touch.v1'
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const orientation = () => (innerWidth >= innerHeight ? 'landscape' : 'portrait')
 const names = {
-  FIRE: 'Fire',
+  FIRE: 'Fire 1',
+  FIRE2: 'Fire 2',
   MOVE: 'Move',
   ADS: 'Aim',
   LOAD: 'Reload',
@@ -31,6 +32,7 @@ function defaults(w, h) {
     { x: w - 40, y: top, r: 22, label: 'II' },
     { x: w - 103, y: top, r: 28, label: 'SCORES' },
     { x: w - 170, y: top, r: 26, label: 'MIC' },
+    { x: w < 520 ? w - 70 : w - 236, y: h - (w < 520 ? 302 : 107), r: 37, label: 'FIRE2', action: 'FIRE' },
   ]
 }
 
@@ -39,7 +41,7 @@ function defaults(w, h) {
 function resolve(layout) {
   const w = innerWidth,
     h = innerHeight
-  return defaults(w, h).map((b) => {
+  const pads = defaults(w, h).map((b) => {
     const entry = layout[orientation()]?.[b.label]
     if (Array.isArray(entry) && entry.length === 3 && entry.every(Number.isFinite)) {
       b.r = clamp(entry[2], 22, 80)
@@ -50,6 +52,23 @@ function resolve(layout) {
     b.y = clamp(b.y, b.r + 4, h - b.r - 4)
     return b
   })
+  // Keep existing custom layouts usable when adding the second trigger.
+  const extra = pads.find((b) => b.label === 'FIRE2')
+  const free = (x, y) => pads.every((b) => b === extra || Math.hypot(x - b.x, y - b.y) >= extra.r + b.r + 3)
+  const anchor = pads.find((b) => b.label === 'FIRE')
+  if (!layout[orientation()]?.FIRE2 && (anchor.x >= w / 2 || !free(extra.x, extra.y))) {
+    let best = Infinity
+    for (let y = h - 100; y >= 45; y -= 12)
+      for (let x = 45; x < w - 44; x += 12) {
+        const cost = Math.hypot(x - (anchor.x < w / 2 ? w - 85 : 85), y - (h - 143))
+        if (cost < best && free(x, y)) {
+          best = cost
+          extra.x = x
+          extra.y = y
+        }
+      }
+  }
+  return pads
 }
 
 function place(el, b) {
@@ -132,7 +151,7 @@ export function touchLayout() {
   for (const [id, name] of Object.entries(names)) {
     const el = document.createElement('button')
     el.type = 'button'
-    el.textContent = id
+    el.textContent = id.startsWith('FIRE') ? name : id
     el.dataset.pad = id
     el.setAttribute('aria-label', name)
     if (online[id]) el.className = 'onlinePad'

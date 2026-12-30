@@ -44,6 +44,7 @@
 <p id="brief">Survive 5 waves of enemy soldiers and drones.</p>
 <nav>
 <button class="primary" id="deploy"><svg class="play" viewBox="0 0 24 24"><path d="M5 2L21 12 5 22Z"/></svg><span>Deploy</span><svg class="next"><use href="#arrows"/></svg></button>
+<button id="campaign"><svg viewBox="0 0 24 24"><path d="M4 22V3m0 1 8-2 8 3v11l-8-3-8 2"/></svg>Campaign</button>
 <button id="multiplayer"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M1 21v-2a8 6 0 0 1 16 0v2M15 4a4 4 0 0 1 0 8m3 2q5 1 5 7"/></svg>Multiplayer</button>
 <button id="kit"><svg><use href="#aim"/></svg>Map &amp; weapons <small id="kitName"></small></button>
 <button id="guide"><svg><use href="#controls"/></svg>Controls</button>
@@ -51,6 +52,19 @@
 <button id="leave" hidden><svg><use href="#back"/></svg>Main menu</button>
 </nav>
 </main>
+<dialog id="briefing" aria-label="Solo campaign">
+<div class="missionBar"><h2>CAMPAIGN</h2><span id="campaignTotal"></span></div>
+<div id="seriesList" role="group" aria-label="Series"></div>
+<p id="seriesGoal"></p>
+<div id="missionGrid">
+<div id="episodeList" role="group" aria-label="Episodes"></div>
+<section id="missionDetails">
+<div class="missionBar"><strong id="seriesMap"></strong><span id="missionWeapon"></span></div>
+<ol id="objectives"></ol>
+</section>
+</div>
+<div class="missionBar"><button id="exitBriefing"><svg><use href="#back"/></svg>Back</button><button class="primary" id="startEpisode"></button></div>
+</dialog>
 <main id="loadout" hidden>
 <div class="eyebrow"><i></i> DEPLOYMENT</div>
 <h2>Map &amp; weapons</h2>
@@ -95,7 +109,7 @@
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.7.1</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.8</small>
 </footer>
 </div>
 <dialog id="touchEditor" aria-label="Touch layout">

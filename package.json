@@ -1,6 +1,6 @@
 {
   "name": "dead-signal",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Browser FPS with solo, co-op, versus, eight-player team deathmatch and voice chat powered by Blood and WebAssembly",
   "scripts": {
     "test": "node test.mjs",
@@ -9,7 +9,8 @@
     "test:browser": "node browser-test.mjs",
     "test:multiplayer": "node multiplayer-test.mjs",
     "test:touch": "node touch-test.mjs",
-    "test:gyro": "node gyro-test.mjs"
+    "test:gyro": "node gyro-test.mjs",
+    "test:campaign": "node campaign-test.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^6.0.1",
@@ -27,5 +28,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/saeed-kasmani/dead-signal.git"
-  }
+  },
+  "type": "module"
 }

@@ -106,7 +106,9 @@ try {
     const translate = hud.translate.bind(hud)
     window.controlsTest = {}
     hud.fillText = (label, x, y, ...rest) => {
-      if (label === 'MOVE' || label === 'FIRE') window.controlsTest[label] = x * hud.getTransform().a
+      const center = x * hud.getTransform().a
+      if (label === 'MOVE') window.controlsTest.MOVE = center
+      if (label === 'FIRE') window.controlsTest[center < innerWidth / 2 ? 'FIRE' : 'FIRE2'] = center
       if (label === '05') window.controlsTest.fired = true
       draw(label, x, y, ...rest)
     }
@@ -115,7 +117,10 @@ try {
       translate(x, y)
     }
   })
-  await mobile.waitForFunction(() => window.controlsTest.MOVE > 700 && window.controlsTest.FIRE < 140)
+  await mobile.waitForFunction(
+    () =>
+      window.controlsTest.MOVE > 700 && window.controlsTest.FIRE < 140 && window.controlsTest.FIRE2 > 550,
+  )
   const session = await mobile.context().newCDPSession(mobile)
   const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
   const fire = { id: 1, x: 88, y: 252 }
@@ -127,7 +132,10 @@ try {
   await mobile.setViewportSize({ width: 390, height: 844 })
   await mobile.waitForFunction(
     () =>
-      window.controlsTest.MOVE < 340 && window.controlsTest.MOVE > 280 && window.controlsTest.FIRE < 140,
+      window.controlsTest.MOVE < 340 &&
+      window.controlsTest.MOVE > 280 &&
+      window.controlsTest.FIRE < 140 &&
+      window.controlsTest.FIRE2 < 360,
   )
   await mobile.setViewportSize({ width: 844, height: 390 })
   await mobile.waitForFunction(() => window.controlsTest.MOVE > 700)
