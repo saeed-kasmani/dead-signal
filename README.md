@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.7.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.7.1
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -31,7 +31,7 @@ For solo play, choose **Map & weapons** and press **Deploy**. No sign-in is requ
 
 Open **Controls → Edit layout** to drag and resize buttons. **Flip sides** mirrors the main controls. Save a separate layout for each orientation on your device.
 
-By default, push the right stick forward to sprint and drag on the left to aim. In **Settings**, turn on **Gyroscope aim** and allow motion access to fine-tune aim by tilting your phone. Adjust **Gyro sensitivity** and **Assist strength** separately. Phone aim assist works in every mode. Auto-fire is limited to solo and co-op. See the [phone guide](docs/PLAYING.md#phone-controls).
+By default, push the right stick forward to sprint and drag on the left to aim. In **Settings**, turn on **Gyroscope aim** and allow motion access to fine-tune aim by tilting your phone. Adjust **Gyro sensitivity** and **Assist strength** separately. Phone aim assist works in every mode. Press **FIRE** to shoot, or hold it for sustained fire. See the [phone guide](docs/PLAYING.md#phone-controls).
 
 ## Play offline
 

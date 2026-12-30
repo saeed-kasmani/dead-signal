@@ -52,7 +52,6 @@ let cfg = {
   assistStrength: 50,
   gyro: false,
   gyroSens: 100,
-  autoFire: true,
   adsSpeed: 80,
   fov: 71,
   gain: 55,
@@ -65,6 +64,10 @@ let cfg = {
 const key = 'dead-signal.v1'
 try {
   Object.assign(cfg, JSON.parse(localStorage.getItem(key)))
+  if ('autoFire' in cfg) {
+    delete cfg.autoFire
+    save()
+  }
 } catch {}
 function save() {
   try {
@@ -158,7 +161,6 @@ for (const id of [
   'aimAssist',
   'assistStrength',
   'gyroSens',
-  'autoFire',
   'adsSpeed',
 ]) {
   const input = $(id),
@@ -498,21 +500,15 @@ function writeAim() {
 }
 function touchSight() {
   s[K.ON_TARGET] = 0
-  const automatic = cfg.autoFire && (s[K.ONLINE] === 0 || s[K.ONLINE] === 2)
-  if (mode !== 'live' || (!cfg.aimAssist && !automatic)) return false
+  if (mode !== 'live' || !cfg.aimAssist) return
   wasm.step(ptr, s.length, 3)
-  if (
-    cfg.aimAssist &&
-    (fingers.size || performance.now() - lastTilt < 180) &&
-    (s[K.GUIDE_X] || s[K.GUIDE_Z])
-  ) {
+  if ((fingers.size || performance.now() - lastTilt < 180) && (s[K.GUIDE_X] || s[K.GUIDE_Z])) {
     const turn = Math.atan2(s[K.GUIDE_X], -s[K.GUIDE_Z]) - yaw
     const weight = ((aim ? 0.13 : 0.09) * cfg.assistStrength) / 50
     yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * weight
     pitch += (Math.asin(s[K.GUIDE_Y]) - pitch) * weight
     writeAim()
   }
-  return automatic && s[K.ON_TARGET] > 0
 }
 function finishMatch() {
   if (room.active) room.result()
@@ -528,13 +524,13 @@ function step() {
   const held = (key) => Number(keys.has(key))
   look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
   writeAim()
-  const automatic = touch && touchSight()
+  if (touch) touchSight()
   s[K.STRAFE] = held('KeyD') - held('KeyA') + joyX
   s[K.WALK] = held('KeyW') - held('KeyS') + joyY
   s[K.CROUCH] = held('KeyC')
   s[K.SPRINT] =
     held('ShiftLeft') || held('ShiftRight') || Number(cfg.autoSprint && joyY > 0.86 && !aim && !s[K.CROUCH])
-  s[K.TRIGGER] = Number(trigger || pressed || automatic || keys.has('KeyF'))
+  s[K.TRIGGER] = Number(trigger || pressed || keys.has('KeyF'))
   s[K.ADS] = +aim
   const oldX = s[K.PX],
     oldZ = s[K.PZ]

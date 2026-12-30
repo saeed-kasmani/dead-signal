@@ -75,7 +75,6 @@ try {
   await tap('close')
   await tap('guide')
   assert.equal(await page.isChecked('#aimAssist'), false)
-  await tap('autoFire')
   await tap('close')
   await tap('deploy')
   assert.equal(await next(), 0)

@@ -33,7 +33,7 @@ In Team Deathmatch the host assigns alternating team slots and distinct spawn la
 
 [src/touch.js](../src/touch.js) resolves the same control positions for editing, drawing and touch input. The `dead-signal.touch.v1` storage key holds separate portrait and landscape overrides, with normalized centers and radii in CSS pixels. Game preferences such as sprint and ADS sensitivity remain under `dead-signal.v1`.
 
-In every mode, step flag 3 invokes [arena/touch.blood](../arena/touch.blood). A zero-damage ray checks normal shot geometry without changing ammo, hits or the world clock. Visible targets in a five-degree cone can guide touch aim. The same opponent checks filter both live fire and assist. The phone input handler only allows automatic fire in solo and co-op.
+In every mode, step flag 3 invokes [arena/touch.blood](../arena/touch.blood). A zero-damage ray checks normal shot geometry without changing ammo, hits or the world clock. Visible targets in a five-degree cone can guide touch aim. The same opponent checks filter both live fire and assist. Only explicit fire inputs set the trigger. Aim assist and gyroscope input control the view direction.
 
 [gyro.js](../src/gyro.js) listens for device motion after opt-in. On browsers that require [motion permission](https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEvent/requestPermission_static), it requests access on a user gesture. The handler converts [rotation rates](https://www.w3.org/TR/orientation-event/) into screen-relative angles, filters small movements and skips stale samples. Only the resulting aim direction travels over the network.
 

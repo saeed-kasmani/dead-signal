@@ -89,7 +89,7 @@ Click the game to capture the mouse again if the browser releases it. If capture
 
 For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag **FIRE** to aim while shooting. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
 
-Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. **Auto-fire** starts enabled in solo and co-op. In Versus and Team Deathmatch, hold **FIRE** to shoot.
+Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. In every mode, tap **FIRE** for a single shot or hold it to keep shooting. Aiming alone never fires a shot.
 
 ### Gyroscope and aim assist
 
