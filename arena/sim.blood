@@ -242,6 +242,10 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
             critical = offset < radius*0.14
         }
     }
+    if damage == 0.0 {
+        s[ON_TARGET] = target.to_f64()
+        return
+    }
     if first { s[IMPACT] = distance }
     if target == 0 { return }
     let power = if s[GUN] == 3.0 { damage*smaller(1.0,11.0/larger(1.0,distance)) } else { damage }
@@ -396,6 +400,10 @@ priv fn projectiles(mut s: [f64]) {
 
 @export("step")
 pub fn step(mut s: [f64], init: f64) {
+    if init == 3.0 {
+        touch_sight(mut s)
+        return
+    }
     // Guests can predict local movement without collecting supplies or
     // advancing any timers, weapons or enemies in the replicated world.
     if init == 2.0 {

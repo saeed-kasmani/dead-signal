@@ -305,7 +305,7 @@ export function hud(canvas, s) {
         rect(x + j * k, y - 1, j * 7, 2, white)
       }
     }
-    c.fillStyle = s[K.ADS] ? red : white
+    c.fillStyle = s[K.ADS] || (touch && s[K.ON_TARGET]) ? red : white
     c.beginPath()
     c.arc(x, y, 2, 0, Math.PI * 2)
     c.fill()
@@ -340,14 +340,33 @@ export function hud(canvas, s) {
       banner -= dt
     }
     if (touch) {
-      for (let b of touch) {
-        c.fillStyle = '#060a1077'
-        c.strokeStyle = '#ffffff80'
+      for (const b of touch.buttons) {
+        const stick = b.label === 'MOVE' ? touch.stick : null
+        const active =
+          stick ||
+          { FIRE: s[K.TRIGGER], ADS: s[K.ADS], DUCK: s[K.CROUCH], LOAD: s[K.RELOAD], JUMP: s[K.VY] }[
+            b.label
+          ]
+        const u = (stick?.x ?? b.x) / R,
+          v = (stick?.y ?? b.y) / R,
+          r = b.r / R
+        c.fillStyle = active ? (stick ? '#052328aa' : '#b3232bbf') : '#060a1077'
+        c.strokeStyle = active ? '#fff' : '#ffffff90'
+        c.lineWidth = active ? 2.5 : 1.5
         c.beginPath()
-        c.arc(b.x / R, b.y / R, b.r / R, 0, Math.PI * 2)
+        c.arc(u, v, r, 0, Math.PI * 2)
         c.fill()
         c.stroke()
-        text(b.label, b.x / R, b.y / R + 6, 17, white, 'center')
+        if (stick) {
+          c.fillStyle = s[K.SPRINT] ? '#7cf4e3' : '#ffffffde'
+          c.beginPath()
+          c.arc(u + stick.dx * r * 0.64, v + stick.dy * r * 0.64, r * 0.39, 0, Math.PI * 2)
+          c.fill()
+          if (s[K.SPRINT]) text('SPRINT', u, v - r - 9, 16, '#7cf4e3', 'center')
+        } else {
+          const font = Math.max(10, Math.min(19, b.r * 0.42)) / R
+          text(b.label, u, v + font * 0.34, font, white, 'center')
+        }
       }
     }
     c.restore()

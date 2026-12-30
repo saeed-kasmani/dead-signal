@@ -120,3 +120,9 @@ pub const TEAM_SCORE: u64 = 52
 pub const TEAM_GOAL: f64 = 30.0
 pub const POSES: u64 = 3200
 pub const DAMAGE_TIME: u64 = 3400
+
+// Local touch assistance query, excluded from multiplayer snapshots.
+pub const ON_TARGET: u64 = 54
+pub const GUIDE_X: u64 = 55
+pub const GUIDE_Y: u64 = 56
+pub const GUIDE_Z: u64 = 57

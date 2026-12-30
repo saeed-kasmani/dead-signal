@@ -1,3 +1,4 @@
+import { touchLayout } from './touch.js'
 import { rooms } from './rooms.js'
 import { slot } from './network.js'
 import { infantryReady } from './infantry.js'
@@ -45,6 +46,10 @@ let cfg = {
   gun: 0,
   level: 0,
   sens: 100,
+  autoSprint: true,
+  aimAssist: true,
+  autoFire: true,
+  adsSpeed: 80,
   fov: 71,
   gain: 55,
   motion: true,
@@ -76,7 +81,7 @@ let keys = new Set(),
   pressed = false,
   drag = false
 const coarse = matchMedia('(pointer:coarse)').matches
-const buttons = []
+const touch = coarse ? touchLayout() : null
 const fingers = new Map()
 let joyX = 0,
   joyY = 0
@@ -86,20 +91,7 @@ function resize() {
   const el = $('embers')
   el.width = innerWidth
   el.height = innerHeight
-  const w = innerWidth,
-    h = innerHeight
-  buttons.splice(
-    0,
-    buttons.length,
-    { x: 88, y: h - 138, r: 41, label: 'FIRE' },
-    { x: w - 77, y: h - 147, r: 48, label: 'MOVE' },
-    { x: w - 158, y: h - 130, r: 27, label: 'ADS' },
-    { x: w - 61, y: h - 224, r: 27, label: 'LOAD' },
-    { x: w - 135, y: h - 202, r: 27, label: 'SWAP' },
-    { x: Math.max(155, w - 211), y: h - 185, r: 26, label: 'JUMP' },
-    { x: w < 410 ? 88 : 183, y: h - (w < 410 ? 218 : 121), r: 26, label: 'DUCK' },
-    { x: w - 40, y: 84, r: 22, label: 'II' },
-  )
+  touch?.resize()
 }
 resize()
 addEventListener('resize', resize)
@@ -136,7 +128,19 @@ document.addEventListener('fullscreenchange', () =>
     document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen',
   ),
 )
-for (const id of ['sens', 'level', 'gain', 'motion', 'blood', 'fov', 'invert']) {
+for (const id of [
+  'sens',
+  'level',
+  'gain',
+  'motion',
+  'blood',
+  'fov',
+  'invert',
+  'autoSprint',
+  'aimAssist',
+  'autoFire',
+  'adsSpeed',
+]) {
   const input = $(id),
     check = input.type === 'checkbox'
   if (check) input.checked = cfg[id]
@@ -157,10 +161,9 @@ for (const id of ['sens', 'level', 'gain', 'motion', 'blood', 'fov', 'invert']) 
 }
 const controls = coarse
   ? [
-      ['Move', 'Right pad'],
-      ['Look around', 'Drag on left'],
-      ['Fire', 'Hold left FIRE'],
-      ['Toggle aim', 'ADS'],
+      ['Move / sprint', 'Drag / push up'],
+      ['Aim / shoot', 'Drag / hold FIRE'],
+      ['Zoom / steer', 'Tap / drag ADS'],
       ['Reload / switch', 'LOAD / SWAP'],
       ['Jump / crouch', 'JUMP / DUCK'],
       ['Pause', 'II'],
@@ -193,6 +196,7 @@ function showPanel(name) {
   $('panel').hidden = !panel || kit
   $('loadout').hidden = !kit
   $('keys').hidden = name !== 'Controls'
+  $('phoneHelp').hidden = !coarse || name !== 'Controls'
   $('settings').hidden = name !== 'Settings'
   $('level').disabled = mode === 'paused'
   document.querySelector('#panel h2').textContent = name
@@ -215,11 +219,13 @@ for (let b of document.querySelectorAll('button'))
       sound.click()
     })
 function screen(next) {
+  if (touch?.dialog.open) touch.dialog.close()
   sound.weather(false)
   mode = next
   showPanel('')
   keys.clear()
   fingers.clear()
+  if (touch) touch.stick = null
   joyX = joyY = 0
   trigger = pressed = aim = drag = false
   if (document.pointerLockElement) document.exitPointerLock()
@@ -330,7 +336,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 addEventListener('keydown', (e) => {
-  if ($('rooms').open) return
+  if ($('rooms').open || touch?.dialog.open) return
   if (room.active && mode === 'live' && e.code === 'Tab') {
     e.preventDefault()
     room.showBoard(true)
@@ -379,16 +385,24 @@ addEventListener('mousemove', (e) => {
 })
 canvas.onpointerdown = (e) => {
   if (mode !== 'live') return
-  if (e.pointerType === 'touch') {
+  if (e.pointerType === 'touch' && touch) {
     const x = e.clientX,
       y = e.clientY
-    const b = buttons.find((o) => Math.hypot(o.x - x, o.y - y) < o.r + 5)
-    const type = b?.label ?? (x > innerWidth * 0.66 ? 'MOVE' : 'LOOK')
-    fingers.set(e.pointerId, { x, y, type })
+    let { label: type, r } = touch.hit(x, y)
+    if (type === 'MOVE' && touch.stick) type = 'LOOK'
+    const finger = { x, y, type, r, travel: Math.max(20, (r * 5) / 6), dx: 0, dy: 0 }
+    fingers.set(e.pointerId, finger)
+    if (type === 'MOVE') touch.stick = finger
     if (type === 'FIRE') trigger = pressed = true
     if (type === 'LOAD') s[K.LOAD] = 1
-    if (type === 'DUCK') keys.add('KeyC')
-    if (type === 'JUMP') s[K.JUMP] = 1
+    if (type === 'DUCK') {
+      if (keys.has('KeyC')) keys.delete('KeyC')
+      else keys.add('KeyC')
+    }
+    if (type === 'JUMP') {
+      keys.delete('KeyC')
+      s[K.JUMP] = 1
+    }
     if (type === 'ADS') aim = !aim
     if (type === 'SWAP') s[K.SELECT] = ((s[K.GUN] + 1) % guns.length) + 1
     if (type === 'II') pause()
@@ -412,11 +426,16 @@ canvas.onpointermove = (e) => {
   const dx = e.clientX - f.x,
     dy = e.clientY - f.y
   if (f.type === 'MOVE') {
-    joyX = Math.max(-1, Math.min(1, dx / 40))
-    joyY = Math.max(-1, Math.min(1, -dy / 40))
+    const length = Math.hypot(dx, dy)
+    const power = Math.min(1, Math.max(0, (length - 4) / (f.travel - 4)))
+    joyX = f.dx = (power * dx) / Math.max(1, length)
+    joyY = -(f.dy = (power * dy) / Math.max(1, length))
   }
-  if (f.type === 'LOOK' || f.type === 'FIRE') {
-    look(dx * 2.4, dy * 2.4)
+  if (f.type === 'LOOK' || f.type === 'FIRE' || f.type === 'ADS') {
+    const gain = 2.4 * (aim ? cfg.adsSpeed / 100 : 1) * (cfg.aimAssist && s[K.ON_TARGET] ? 0.65 : 1)
+    // Long swipes turn quickly, short movements keep fine aim.
+    const flick = aim ? 1 : 1 + Math.min(0.65, Math.max(0, Math.abs(dx) - 4) * 0.036)
+    look(dx * gain * flick, dy * gain * 0.8)
     f.x = e.clientX
     f.y = e.clientY
   }
@@ -424,10 +443,12 @@ canvas.onpointermove = (e) => {
 function up(e) {
   const f = fingers.get(e.pointerId)
   if (f) {
-    if (f.type === 'FIRE') trigger = false
-    if (f.type === 'DUCK') keys.delete('KeyC')
-    if (f.type === 'MOVE') joyX = joyY = 0
     fingers.delete(e.pointerId)
+    if (f.type === 'FIRE') trigger = Array.from(fingers.values()).some((other) => other.type === 'FIRE')
+    if (f.type === 'MOVE') {
+      joyX = joyY = 0
+      touch.stick = null
+    }
   }
 }
 addEventListener('mouseup', (e) => {
@@ -441,17 +462,36 @@ addEventListener('pointercancel', up)
 let distanceWalked = 0,
   foot = 0.18
 const remoteShots = new Uint32Array(K.MAX_PLAYERS)
-function step() {
-  const held = (key) => Number(keys.has(key))
-  look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
+function writeAim() {
   s[K.AIM_X] = Math.sin(yaw) * Math.cos(pitch)
   s[K.AIM_Y] = Math.sin(pitch)
   s[K.AIM_Z] = -Math.cos(yaw) * Math.cos(pitch)
+}
+function touchSight() {
+  s[K.ON_TARGET] = 0
+  if (mode !== 'live' || s[K.ONLINE] === 1 || s[K.ONLINE] === 3 || (!cfg.aimAssist && !cfg.autoFire))
+    return false
+  wasm.step(ptr, s.length, 3)
+  if (cfg.aimAssist && fingers.size && (s[K.GUIDE_X] || s[K.GUIDE_Z])) {
+    const turn = Math.atan2(s[K.GUIDE_X], -s[K.GUIDE_Z]) - yaw
+    const weight = aim ? 0.13 : 0.09
+    yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * weight
+    pitch += (Math.asin(s[K.GUIDE_Y]) - pitch) * weight
+    writeAim()
+  }
+  return cfg.autoFire && s[K.ON_TARGET] > 0
+}
+function step() {
+  const held = (key) => Number(keys.has(key))
+  look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
+  writeAim()
+  const automatic = touch && touchSight()
   s[K.STRAFE] = held('KeyD') - held('KeyA') + joyX
   s[K.WALK] = held('KeyW') - held('KeyS') + joyY
   s[K.CROUCH] = held('KeyC')
-  s[K.SPRINT] = held('ShiftLeft') || held('ShiftRight')
-  s[K.TRIGGER] = Number(trigger || pressed || keys.has('KeyF'))
+  s[K.SPRINT] =
+    held('ShiftLeft') || held('ShiftRight') || Number(cfg.autoSprint && joyY > 0.86 && !aim && !s[K.CROUCH])
+  s[K.TRIGGER] = Number(trigger || pressed || automatic || keys.has('KeyF'))
   s[K.ADS] = +aim
   const oldX = s[K.PX],
     oldZ = s[K.PZ]
@@ -557,13 +597,6 @@ function frame(now) {
   }
   if (mode !== 'live') return
   const camera = scene.draw(dt, yaw, pitch, cfg)
-  layer.draw(
-    dt,
-    camera,
-    yaw,
-    coarse ? buttons : null,
-    room.names,
-    !coarse && !document.pointerLockElement && !drag,
-  )
+  layer.draw(dt, camera, yaw, touch, room.names, !coarse && !document.pointerLockElement && !drag)
 }
 requestAnimationFrame(frame)

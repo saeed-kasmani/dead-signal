@@ -29,6 +29,12 @@ In Team Deathmatch the host assigns alternating team slots and distinct spawn la
 
 [src/network.js](../src/network.js) packs dynamic regions into Float32 snapshots every third host tick and at match end. Guests send controls and a sequence number. The host normalizes aim, bounds movement, validates weapon choices and stops stale inputs after 500 ms. Guests use step flag 2 to predict only movement and replay up to 12 unacknowledged ticks after a correction. Hits, scores and inventory remain host decisions. The host can modify their own game, so rooms are designed for trusted friends.
 
+### Touch input
+
+[src/touch.js](../src/touch.js) resolves the same control positions for editing, drawing and touch input. The `dead-signal.touch.v1` storage key holds separate portrait and landscape overrides, with normalized centers and radii in CSS pixels. Game preferences such as sprint and ADS sensitivity remain under `dead-signal.v1`.
+
+For solo and co-op, step flag 3 invokes [arena/touch.blood](../arena/touch.blood). A zero-damage ray checks normal shot geometry without changing ammo, hits or the world clock. Visible targets in a five-degree cone can guide touch aim. Both JavaScript and Blood exclude competitive modes from this query.
+
 ## Source map
 
 - [FPS research and design](../RESEARCH.md) covers source material, gameplay choices, tradeoffs and validation.
@@ -79,6 +85,7 @@ blood build --emit cdylib --target wasm32 arena.step -o ../assets/arena.wasm
 
 - `npm test` runs the compiled simulation directly. It checks all three maps, 15 starting loadouts, 12 interiors, combat, pickups, navigation and win and loss conditions.
 - `npm run test:browser` opens the standalone file in Chrome using Playwright. It checks for network requests and browser errors, then exercises settings, deployment, aiming, shooting, pausing, map changes and emulated touch controls.
+- `npm run test:touch` checks editing, persistence across reloads, cancellation, orientation changes, multitouch sprinting and shooting in mobile Chrome emulation. Set `GAME_URL` to test a published build.
 - `npm run test:multiplayer` serves the built HTML on loopback and uses separate Chrome contexts and real PeerJS signaling. It tests joining, shooting, scoring, leaving, switching to co-op, teammate movement and host shutdown. Set `FULL_ROOM=1` to check four players and rejection of a fifth. Set `TDM=1` to check eight independent players, overflow, scoring and microphone controls. Chrome supplies synthetic audio for this test. Set `GAME_URL=https://saeed-kasmani.github.io/dead-signal/` to check the published site.
 - To distribute a playable build, copy only `index.html`. The build includes all referenced assets and third-party notices. For source distribution, keep the lockfile, assets, licenses and compiled module together.
 

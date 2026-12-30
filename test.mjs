@@ -500,3 +500,31 @@ assert.equal(s[guest + K.HP], 100)
 assert.equal(s[guest + K.DEATHS], 1)
 assert.equal(s[K.TEAM_SCORE], 1)
 console.log('Eight spawns per map, team damage protection, K/D/A, assist expiry and victory passed.')
+
+// Touch targeting uses the same visibility and hit volumes as a real shot.
+reset()
+s.fill(0, K.ENEMIES, K.BOLTS)
+s.set([0, 1.53, 6, 72, K.SOLDIER, 0, 0.35, 1, 72, 0], K.ENEMIES)
+const beforeSight = s.slice()
+step(3)
+assert.equal(s[K.ON_TARGET], K.ENEMIES)
+s[K.ON_TARGET] = 0
+assert.deepEqual(s, beforeSight, 'a sight query cannot fire or advance time')
+s[K.ENEMIES] = 0.47
+step(3)
+assert.equal(s[K.ON_TARGET], 0)
+assert.ok(s[K.GUIDE_X] > 0, 'nearby visible soldier guides aim')
+s[K.PX] = -7.5
+s[K.ENEMIES] = -7.5
+s[K.ENEMIES + 2] = 1
+step(3)
+assert.equal(s[K.ON_TARGET], 0)
+assert.equal(s[K.GUIDE_Z], 0, 'no aim assist through a container')
+for (const mode of [1, 3]) {
+  match(mode)
+  s.set([0, 1.53, 9, 72, K.SOLDIER, 0, 0.35, 1, 72, 0], K.ENEMIES)
+  step(3)
+  assert.equal(s[K.ON_TARGET], 0)
+  assert.equal(s[K.GUIDE_Z], 0)
+}
+console.log('Touch sight probe, cover and competitive mode restrictions passed.')

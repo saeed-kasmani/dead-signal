@@ -77,3 +77,7 @@ Waves contain 4, 5, 6, 7 and 8 enemies. The first wave has three soldiers and on
 ## Evidence and limits
 
 Tests also walk through each of the twelve buildings, check blocked shots against walls and roofs, and track live infantry taking cover and firing inside. The compiled-module tests exercise stationary defeat, automated victory on all three maps, all 15 starting loadouts, cover selection, return fire, crouch protection, head hits, repositioning, jumping, ammunition transfers, switching and supply cooldowns. Browser tests exercise the standalone file in Chrome, including pointer capture, an aimed kill, pause and resume, persisted preferences and emulated touch input. Automated aiming checks correctness. Human playtests would be needed to establish a completion rate or tune the three difficulty presets for a wider audience.
+
+## Mobile input references
+
+[Call of Duty’s mobile controls guide](https://www.callofduty.com/blog/2024/03/call-of-duty-warzone-mobile-complete-control-plus-customization-controller-options) describes touchscreen firing modes, sensitivity settings and HUD customization. Dead Signal lets players tune zoom sensitivity separately and offers automatic firing only against AI. [PUBG Mobile's layout guidance](https://pubgmobile.helpshift.com/hc/en/3-pubg-mobile/faq/280-i-want-to-change-the-location-of-the-control-key/?l=en&s=report-and-ban) informed the editable controls. Dead Signal keeps a local layout for each phone orientation.

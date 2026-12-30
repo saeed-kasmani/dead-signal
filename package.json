@@ -1,13 +1,14 @@
 {
   "name": "dead-signal",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Browser FPS with solo, co-op, versus, eight-player team deathmatch and voice chat powered by Blood and WebAssembly",
   "scripts": {
     "test": "node test.mjs",
     "build": "node build.mjs",
     "compile": "node build.mjs --compile",
     "test:browser": "node browser-test.mjs",
-    "test:multiplayer": "node multiplayer-test.mjs"
+    "test:multiplayer": "node multiplayer-test.mjs",
+    "test:touch": "node touch-test.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^6.0.1",

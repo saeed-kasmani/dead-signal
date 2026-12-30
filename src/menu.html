@@ -68,6 +68,12 @@
 <div class="eyebrow"><i></i> DEAD SIGNAL</div>
 <h2></h2>
 <div id="keys" hidden></div>
+<div id="phoneHelp" hidden>
+<label>Sprint at full push<input type="checkbox" id="autoSprint"></label>
+<label>Aim assist · AI only<input type="checkbox" id="aimAssist"></label>
+<label>Auto-fire · AI only<input type="checkbox" id="autoFire"></label>
+<label>ADS speed<input type="range" min="30" max="140" step="5" id="adsSpeed"><output></output></label>
+</div>
 <div id="settings" hidden>
 <label>Difficulty<select id="level"><option value="-1">Recruit</option><option value="0">Standard</option><option value="1">Veteran</option></select></label>
 <label>Sensitivity <input type="range" min="20" max="200" step="5" id="sens"><output></output></label>
@@ -77,13 +83,26 @@
 <label>Blood effects<input type="checkbox" id="blood"></label>
 <label>Invert Y axis<input type="checkbox" id="invert"></label>
 </div>
+<div id="panelActions">
 <button id="close"><svg><use href="#back"/></svg>Back</button>
+<button class="primary" id="editTouch" hidden>Edit layout</button>
+</div>
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.5</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.6</small>
 </footer>
 </div>
+<dialog id="touchEditor" aria-label="Touch layout">
+<div id="padTargets"></div>
+<div id="padTools">
+<div id="padHeading"><strong>Touch layout</strong><span id="padMode"></span><span id="padHint"></span>
+<button id="padDock" aria-label="Move toolbar" title="Move toolbar"><svg viewBox="0 0 24 24"><path d="M12 2v20M6 8l6-6 6 6M6 16l6 6 6-6"/></svg></button>
+</div>
+<div id="padAdjust"><select id="padChoice" aria-label="Control"></select><input type="range" min="44" max="160" step="2" id="padSize" aria-label="Button diameter"><output id="padValue" for="padSize"></output></div>
+<div id="padActions"><button id="padReset">Reset</button><button id="padFlip">Flip sides</button><button id="padCancel">Cancel</button><button class="primary" id="padSave">Save layout</button></div>
+</div>
+</dialog>
 <dialog id="rooms" aria-labelledby="roomTitle">
 <div class="eyebrow"><i></i> DEAD SIGNAL &nbsp; / &nbsp; 2–8 PLAYERS</div>
 <h2 id="roomTitle">MULTIPLAYER</h2>

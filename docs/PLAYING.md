@@ -73,7 +73,7 @@ An empty magazine triggers a reload if spare rounds remain. Switching weapons in
 | Action | Desktop input |
 | --- | --- |
 | Move / sprint / jump | WASD / Shift / Space |
-| Crouch | Hold C or the DUCK touch button |
+| Crouch | Hold C |
 | Look | Mouse or arrow keys |
 | Fire | Left mouse button or F |
 | Aim down sights | Hold right mouse button |
@@ -83,7 +83,20 @@ An empty magazine triggers a reload if spare rounds remain. Switching weapons in
 | Pause | Escape or P |
 | Resume | Select Resume or press P |
 
-Click the game to capture the mouse again if the browser releases it. If capture is unavailable, drag to look or use the keyboard. On a touch screen, drag the **MOVE** pad on the right to walk. Drag on the left to look around, or hold and drag **FIRE** on the left to aim while shooting. Tap **ADS** to toggle aiming, **LOAD** to reload and **SWAP** to switch weapons. Landscape orientation is recommended. The settings menu includes Recruit, Standard and Veteran difficulty. Difficulty applies to a new run. High scores and preferences use browser storage when available.
+Click the game to capture the mouse again if the browser releases it. If capture is unavailable, drag to look or use the keyboard. The settings menu includes Recruit, Standard and Veteran difficulty. Difficulty applies to a new run. High scores and preferences use browser storage when available.
+
+## Phone controls
+
+For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag **FIRE** to aim while shooting. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
+
+Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. **Aim assist** gently corrects small misses and slows movement over a visible enemy. **Auto-fire** fires when your crosshair is on a target. Both start enabled in solo and co-op on touchscreens. Both are disabled against other players.
+
+### Save your layout
+
+1. Select **Controls → Edit layout** or **Settings → Edit layout**. You can also open these menus after tapping **II** in a match. Online matches continue while you edit.
+2. Drag a button to reposition it. Select any button or use the menu to choose one, then move the slider to change its diameter. The dashed controls are for online scores and voice. Move the toolbar with the double arrow if it covers a target.
+3. Use **Flip sides** to mirror the main controls and movement area. **Reset** restores the current orientation's defaults. **Cancel** discards pending changes.
+4. Tap **Save layout**. Portrait and landscape layouts are stored separately in this browser on this device. If storage is blocked, the changes last for this session.
 
 ## Troubleshooting
 

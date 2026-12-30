@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.5.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.6.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -26,6 +26,12 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for up to
 The host runs the match and must keep the game tab active. Rooms use WebRTC and require internet access. Share links only with trusted friends. See the [multiplayer guide](docs/PLAYING.md#online-rooms) for connection help, privacy details and rematches.
 
 For solo play, choose **Map & weapons** and press **Deploy**. No sign-in is required.
+
+## Playing on a phone
+
+Open **Controls → Edit layout** to drag and resize buttons. **Flip sides** mirrors the main controls. Save a separate layout for each orientation on your device.
+
+By default, push the right stick forward to sprint and drag on the left to aim. Aim assist and automatic fire are on for solo and co-op. You can turn them off under **Controls**. Versus and Team Deathmatch always use manual aim and fire. See the [phone guide](docs/PLAYING.md#phone-controls).
 
 ## Play offline
 
@@ -67,6 +73,7 @@ npm ci
 npm run build
 npm test
 npm run test:browser
+npm run test:touch
 ```
 
 The browser tests require Google Chrome. Run `npm run test:multiplayer` separately with an internet connection to exercise a real room. Run `TDM=1 npm run test:multiplayer` to exercise eight players and synthetic microphone streams. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.
