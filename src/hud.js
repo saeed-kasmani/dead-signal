@@ -101,7 +101,9 @@ export function hud(canvas, s) {
     }
     c.strokeStyle = '#b4d2d890'
     c.lineWidth = 0.45
-    c.strokeRect(-K.LIMIT, -K.LIMIT, 2 * K.LIMIT, 2 * K.LIMIT)
+    const bx = episode ? K.LONG_X : K.LIMIT,
+      bz = episode ? K.LONG_Z : K.LIMIT
+    c.strokeRect(-bx, -bz, 2 * bx, 2 * bz)
     c.restore()
     c.strokeStyle = '#dfedff50'
     c.lineWidth = 1
@@ -128,6 +130,7 @@ export function hud(canvas, s) {
       if (enemy ? s[a + 3] <= 0 : s[a + 2] > 0) continue
       const dx = s[a] - s[K.PX],
         dz = s[a + (enemy ? 2 : 1)] - s[K.PZ]
+      if (episode && Math.hypot(dx, dz) > 32) continue
       const angle = Math.atan2(dx, -dz) - yaw
       const l = Math.min(55, Math.hypot(dx, dz) * 2.45)
       const u = rx + l * Math.sin(angle),
@@ -210,6 +213,10 @@ export function hud(canvas, s) {
         'Plex',
       )
       text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
+      const area = Math.max(0, Math.min(3, Math.floor((K.LONG_Z - s[K.PZ]) / 60)))
+      const district = ['CHECKPOINT', 'FREIGHT', 'UTILITIES', 'EVAC'][area]
+      rect(mid - 77, 85, 154, 23, dark)
+      text(pad(area + 1) + '  /  ' + district, mid, 101, 13, tint, 'center', 'Plex')
       const fraction = goal ? s[K.TASK_VALUE] / goal[1] : 0
       rect(mid - width / 2, 81, width, 3, '#fff4')
       rect(mid - width / 2, 81, (width * (index + fraction)) / episode.goals.length, 3, tint)
@@ -435,8 +442,8 @@ export function hud(canvas, s) {
         const u = (stick?.x ?? b.x) / R,
           v = (stick?.y ?? b.y) / R,
           r = b.r / R
-        c.fillStyle = active ? (stick ? '#052328aa' : '#b3232bbf') : '#060a1077'
-        c.strokeStyle = active ? '#fff' : '#ffffff90'
+        c.fillStyle = active ? (stick ? '#052328aa' : '#b3232bbf') : '#060a103b'
+        c.strokeStyle = active ? '#fff' : '#ffffff72'
         c.lineWidth = active ? 2.5 : 1.5
         c.beginPath()
         c.arc(u, v, r, 0, Math.PI * 2)

@@ -385,7 +385,8 @@ export function climate(scene, overlay, id) {
   )
   flakes.frustumCulled = false
   scene.add(flakes)
-  return (dt, motion) => {
+  return (dt, motion, eye) => {
+    flakes.position.set(eye.x, 0, eye.z)
     flakes.visible = motion
     if (!motion) return
     for (let i = 0; i < arr.length; i += 3) {

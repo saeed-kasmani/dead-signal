@@ -33,7 +33,7 @@ export function shelter(weather, s) {
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
-      particle=transformed;
+      particle=(modelMatrix*vec4(transformed,1.)).xyz;
       #include <project_vertex>`,
       )
   }
@@ -170,8 +170,8 @@ export function district(scene, s, api) {
       const b = K.COVER + ix * 5
       const x = (s[b] - s[m]) * s[m + 2] - (s[b + 1] - s[m + 1]) * s[m + 3]
       const z = (s[b] - s[m]) * s[m + 3] + (s[b + 1] - s[m + 1]) * s[m + 2]
-      const w = s[b + (i % 2 ? 3 : 2)] * 2,
-        d = s[b + (i % 2 ? 2 : 3)] * 2
+      const w = s[b + (s[m + 3] ? 3 : 2)] * 2,
+        d = s[b + (s[m + 3] ? 2 : 3)] * 2
       const bottom = j === 9 ? 4.35 : j > 9 ? 3.4 : 0
       const h = s[b + 4] - bottom
       if (j === 7 || j === 8) {

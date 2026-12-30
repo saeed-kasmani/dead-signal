@@ -12,7 +12,15 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
   }
   box(gate, 0x172529, 0, 4, -1.8, 5.6, 0.88, 0.42)
   box(gate, lamp, 0, 3.57, -1.8, 5.58, 0.05, 0.44)
-  decal(gate, label('EXTRACT', '#102328', '#80ffe4', 135), 0, 4, -1.57, 3.1, 0.8)
+  decal(
+    gate,
+    label('EXTRACT  0' + s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1) + 2], '#102328', '#80ffe4', 135),
+    0,
+    4,
+    -1.57,
+    4.3,
+    0.8,
+  )
   const consoleUnit = group(scene)
   box(consoleUnit, 0x263438, 0, 0.6, 0, 0.46, 1.2, 0.46)
   box(consoleUnit, lamp, 0, 1.18, 0, 0.52, 0.1, 0.52)
@@ -37,7 +45,7 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
     depthWrite: false,
     toneMapped: false,
   })
-  const marks = new T.InstancedMesh(new T.ShapeGeometry(shape), paint, 80)
+  const marks = new T.InstancedMesh(new T.ShapeGeometry(shape), paint, 200)
   marks.frustumCulled = false
   const ring = new T.Mesh(new T.RingGeometry(2.88, 3, 64), paint)
   ring.rotation.x = -Math.PI / 2
@@ -48,7 +56,6 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
   return () => {
     gate.visible = !!s[K.TASK_COUNT]
     gate.position.set(s[K.EXIT_X], 0, s[K.EXIT_Z])
-    gate.rotation.y = Math.atan2(-Math.round(s[K.EXIT_X] / 29), -Math.round(s[K.EXIT_Z] / 29))
     const target = destination(s, K)
     const kind = s[K.TASKS + s[K.TASK_INDEX] * 3]
     consoleUnit.visible = !!target && (kind === K.SCAN || kind === K.HOLD)
@@ -68,7 +75,7 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
       previous = key
       path = pathTo(px, pz, tx, tz)
       marks.count = 0
-      for (let i = 1; i < path.length - 2 && marks.count < 80; i += 3) {
+      for (let i = 1; i < path.length - 2 && marks.count < marks.instanceMatrix.count; i += 3) {
         const [x, z] = path[i],
           [nx, nz] = path[i + 2]
         pose.position.set(x, 0.05, z)

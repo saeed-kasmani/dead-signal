@@ -44,7 +44,16 @@ priv fn deploy_player(mut s: [f64], id: u64) {
         s[p+PZ] = z[id%4]
     } else {
         s[p+PX] = id.to_f64()*1.6-2.4
-        s[p+PZ] = if s[MAP_ID] >= 3.0 { 14.0 } else { 12.0 }
+        s[p+PZ] = if s[TASK_COUNT] > 0.0 { START_Z } else if s[MAP_ID] >= 3.0 { 14.0 } else { 12.0 }
+        // Rejoin at the last secured site. The drone has no fixed ground
+        // position, so its district's supply cache is the rally point.
+        if s[TASK_COUNT] > 0.0 && s[TASK_INDEX] > 0.0 {
+            let i = s[TASK_INDEX].to_u64()-1
+            let kind = s[TASKS+3*i]
+            let point = if kind == SCAN || kind == COMMAND { SUPPLY+3*facility(s,i,true) } else { ROOMS+4*facility(s,i,false) }
+            s[p+PX] = s[point]
+            s[p+PZ] = s[point+1]+id.to_f64()*0.65-0.95
+        }
     }
     s[p+EYE] = 1.65
     s[p+VY] = 0.0

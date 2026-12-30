@@ -1801,8 +1801,8 @@ body > #scoreboard {
     font-size: 16px;
   }
 }
-@media (pointer: coarse) and (orientation: portrait) {
-  #menu[hidden] ~ #rotatePhone {
+@media (pointer: coarse) {
+  #menu[hidden] ~ #rotatePhone:not([hidden]) {
     position: fixed;
     inset: 0;
     z-index: 2000;
@@ -1813,7 +1813,8 @@ body > #scoreboard {
     align-items: center;
     text-align: center;
     background: linear-gradient(140deg, #17232af7, #070c11fe);
-    padding: 6vw;
+    padding: 2vh;
+    overflow-y: auto;
   }
   #rotatePhone svg {
     height: 70px;
@@ -1822,7 +1823,7 @@ body > #scoreboard {
     stroke-width: 3px;
   }
   #rotatePhone h2 {
-    font-size: 10vw;
+    font-size: min(10vw, 8vh);
   }
   #rotatePhone p {
     max-width: 290px;
@@ -1831,5 +1832,17 @@ body > #scoreboard {
   #rotatePhone button {
     width: 215px;
     justify-content: center;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 430px) {
+  #menu[hidden] ~ #rotatePhone:not([hidden]) {
+    gap: 6px;
+  }
+  #rotatePhone svg {
+    display: none;
+  }
+  #rotatePhone button {
+    height: 40px;
   }
 }

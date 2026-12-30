@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.9.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.0.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -10,7 +10,9 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for up to
 
 ## Campaign · Solo or 2–4 friends
 
-Choose **Campaign** for 33 missions across nine locations. In the first mission, recover the access key in Building 03, restore the link in Building 02 and get out through Gate 02. Follow the turquoise arrows on the ground and the route on the radar. A fixed guard force defends each site. Completing the mission requires extraction.
+Choose **Campaign** for 33 missions across nine locations. Each route spans 72 × 240 meters. Follow the turquoise arrows from the checkpoint through the freight yard and utility plant to the evacuation apron. In **First Contact**, collect the access key in Building 03, patch the uplink at Node 02, reconnect the relay in Building 02 and leave through Gate 02.
+
+Each mission has 16–24 soldiers. Patrols cross the lanes, sentries guard the facilities and nearby squads respond to contact. You can bypass them or fight from cover. The objective is to complete the route and extract.
 
 Select **Start episode** to play alone. To play with friends, choose **Host co-op → Create room → Copy link**. Send the link to your squad, wait for them to join and press **Start match**. Any teammate can work on the current objective. Everyone must reach the extraction gate together. Each player saves the completed episode locally. See the [episode guide](docs/PLAYING.md#campaign).
 
@@ -36,9 +38,9 @@ For five-wave survival, choose **Map & weapons** and press **Survival**. No sign
 
 ## Playing on a phone
 
-Turn your phone sideways for landscape gameplay. If the browser cannot switch automatically, turn off rotation lock and rotate the phone. Solo play waits while the rotate prompt is visible. Online matches keep running.
+Play vertically or horizontally. **Settings → Screen orientation** offers **Auto rotate** (default), **Horizontal** and **Vertical**. If the browser cannot rotate automatically, turn the phone or choose the current view on the prompt. Online matches continue during the prompt.
 
-Shoot with either thumb. Open **Controls → Edit layout** and select **Fire 1** or **Fire 2** to move and resize each button independently. **Flip sides** mirrors the main controls. Save a separate layout for each orientation on your device.
+The smaller, translucent buttons leave more of the scene visible. Shoot with either thumb. Open **Controls → Edit layout** and select **Fire 1** or **Fire 2** to move and resize each button independently. **Flip sides** mirrors the main controls. Save a separate layout for each orientation on your device.
 
 By default, push the right stick forward to sprint and drag on the left to aim. In **Settings**, turn on **Gyroscope aim** and allow motion access to fine-tune aim by tilting your phone. Adjust **Gyro sensitivity** and **Assist strength** separately. Phone aim assist works in every mode. Press **FIRE** to shoot, or hold it for sustained fire. See the [phone guide](docs/PLAYING.md#phone-controls).
 

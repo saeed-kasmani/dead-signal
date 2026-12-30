@@ -36,11 +36,27 @@ for (const ep of episodes) {
   const pathTo = navigatorFor(s, K)
   for (const x of [-2.4, -0.8, 0, 0.8, 2.4]) checkFree(x, s[K.PZ])
   for (let i = 0; i < 4; i++) checkFree(s[K.SUPPLY + i * 3], s[K.SUPPLY + i * 3 + 1])
+  assert.ok(s[K.PZ] - s[K.EXIT_Z] >= 220)
+  assert.equal(ep.goals.length, 4)
+  assert.ok(ep.guards >= 16 && ep.guards <= 24)
+  const patrols = []
+  for (let i = 0; i < K.SLOTS; i++) {
+    const a = K.ENEMIES + i * K.STRIDE
+    if (s[a + 4] !== K.SOLDIER) continue
+    checkFree(s[a], s[a + 2])
+    for (const [x, z] of patrols) assert.ok(Math.hypot(s[a] - x, s[a + 2] - z) > 0.9)
+    patrols.push([s[a], s[a + 2], a])
+  }
+  assert.equal(patrols.length, ep.guards)
+  for (let tick = 0; tick < 70; tick++) step()
+  assert.ok(patrols.filter(([x, z, a]) => Math.hypot(s[a] - x, s[a + 2] - z) > 0.25).length >= 6)
+  s[K.SHIELD] = 1000
   const initial = s[K.LEFT]
   for (const [index, [kind, amount]] of ep.goals.entries()) {
     assert.equal(s[K.END], 0)
     assert.equal(s[K.TASK_INDEX], index)
     const [x, z] = destination(s, K)
+    assert.ok(s[K.PZ] - z > 17, ep.name + ' destination out of order')
     const path = pathTo(s[K.PX], s[K.PZ], x, z)
     assert.ok(
       path.length || Math.hypot(s[K.PX] - x, s[K.PZ] - z) <= 3,
@@ -79,7 +95,7 @@ for (const ep of episodes) {
         const progress = s[K.TASK_VALUE]
         assert.ok(progress > 0 && progress < 0.02)
         s[K.PX] = 0
-        s[K.PZ] = ep.map >= 3 ? 14 : 12
+        s[K.PZ] = K.START_Z
         for (let i = 0; i < 12; i++) step()
         assert.equal(s[K.TASK_VALUE], progress)
         s[K.PX] = x
@@ -95,7 +111,46 @@ for (const ep of episodes) {
   assert.equal(s[K.WAVE], 0)
   assert.equal(s[K.LEFT], initial)
 }
-console.log(episodes.length + ' campaign routes, spawns, objectives and extractions passed.')
+// Guard teams respond to a nearby breach without pulling in distant posts.
+start(episodes[0])
+s[K.PZ] = 102
+s[K.SHIELD] = 60
+let fired = false,
+  ducked = false
+for (let i = 0; i < 600; i++) {
+  step()
+  for (let j = 0; j < episodes[0].guards; j++) {
+    const t = K.TACTICS + j * K.RECORD
+    if (j % 4 === 0) {
+      fired ||= s[t + K.TRACER] > 0
+      ducked ||= s[t + K.DUCK] > 0.9
+    } else assert.equal(s[t + K.PHASE], 0)
+  }
+}
+assert.ok(fired && ducked)
+// Downed squad members rejoin at the last completed district.
+for (const ep of episodes) {
+  for (let stage = 1; stage <= 3; stage++) {
+    s.fill(0)
+    setupEpisode(s, K, ep)
+    s[K.ONLINE] = 2
+    const ally = K.PLAYERS + K.PLAYER_SIZE
+    s[K.AIM_Z] = s[K.PLAYERS + K.AIM_Z] = s[ally + K.AIM_Z] = -1
+    s[K.PLAYERS + K.ACTIVE] = s[ally + K.ACTIVE] = 1
+    step(1)
+    s[K.TASK_INDEX] = stage
+    s[ally + K.HP] = 0
+    s[ally + K.RESPAWN] = K.DT
+    step()
+    assert.equal(s[ally + K.HP], 100)
+    assert.ok(
+      Math.abs(s[ally + K.PZ] - (90 - 60 * (stage - 1))) < 6,
+      [ep.name, stage, s[ally + K.PZ], s[ally + K.PX], s[K.TASK_INDEX], s[K.TASK_COUNT]].join(','),
+    )
+    checkFree(s[ally + K.PX], s[ally + K.PZ])
+  }
+}
+console.log(episodes.length + ' campaign routes, patrols, objectives, respawns and extractions passed.')
 start(episodes[0])
 s[K.HP] = 0
 step()
@@ -145,13 +200,13 @@ try {
   await page.waitForFunction(() => document.querySelector('#deploy').textContent.includes('Retry episode'))
   assert.equal(await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')), null)
   await tap('deploy')
-  for (const [i, room] of [3, 2, 0].entries()) {
+  for (const [i, room] of [3, -1, 2, 0].entries()) {
     await page.evaluate(
       ({ i, room }) => {
-        const m = room ? K.ROOMS + 4 * (room - 1) : K.EXIT_X
+        const m = room === -1 ? K.SUPPLY + 3 : room ? K.ROOMS + 4 * (room - 1) : K.EXIT_X
         state[K.PX] = state[m]
         state[K.PZ] = state[m + 1]
-        if (i === 1) state[K.TASK_VALUE] = 5.95
+        if (i === 1 || i === 2) state[K.TASK_VALUE] = state[K.TASKS + 3 * i + 1] - 0.05
       },
       { i, room },
     )

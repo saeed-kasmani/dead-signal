@@ -17,49 +17,60 @@ Use the arrows or swipe through the nine series. You can start any series. Selec
 1. Select an unlocked episode and choose **Host co-op**, or open **Multiplayer → Campaign co-op** and pick an episode.
 2. Enter a call sign, choose a starting weapon and select **Create room**. Use **Copy link** to invite up to three friends. Guests can join the host’s unlocked episode even if they have not played earlier episodes.
 3. Wait for everyone to join and press **Start match**. Any teammate can complete a task. The squad sees the same countdown. Leaving a zone pauses its timer unless someone else stays inside. More people in the zone do not speed it up.
-4. All connected players must be alive at the extraction gate together. A downed player respawns after five seconds if a teammate survives. If everyone falls, retry the episode in the same room.
+4. All connected players must be alive at the extraction gate together. A downed player respawns after five seconds if a teammate survives. You rejoin at the last completed site, or at the local supply cache after the drone objective. Before the first objective you return to the starting point. If everyone falls, retry the episode in the same room.
 5. Everyone who finishes gets completion credit in their own browser. The lobby selects the next episode in that series when one is available. The host can replay a cleared episode or choose another series.
 
 ### Follow the route
 
+Each mission takes you through four connected areas. The sign beneath the objective shows your current district.
+
+| Area | What to look for |
+| --- | --- |
+| 01 Checkpoint | Watch the patrol crossing between the truck and the roadside barriers. |
+| 02 Freight | Look for the enclosed bridge above the long cargo lanes. |
+| 03 Utilities | Use the service walls and overhead pipes to find the plant crossing. |
+| 04 Evac | Pass the landing pad and reach the numbered extraction gate. |
+
+The 16–24 soldiers start on the map. They can alert nearby guards, break off pursuit and return to their posts. Defeated soldiers stay down.
+
 Follow the turquoise ground arrows through doors and around cover. The radar line traces the path from your position. The diamond points toward the next part of the route. Find a numbered building or an outdoor node, then stay within three meters of the lit terminal until the countdown ends. A scan uses a supply location and works even after someone picks up the supply. In command missions, destroy the marked command drone before moving on. Guards can be avoided or engaged. Clearing the map alone never ends the mission.
 
-The final marker leads to a lit **EXTRACT** gate outside a numbered building. Step into its ring within 1.6 meters of the gate marker. Progress saves after extraction when local storage is available. Leaving an unfinished mission resets its objectives. A check mark means that episode can be replayed.
+The final marker leads to a lit **EXTRACT** gate beyond the landing pad. Step into its ring within 1.6 meters of the gate marker. Progress saves after extraction when local storage is available. Leaving an unfinished mission resets its objectives. A check mark means that episode can be replayed.
 
 | Series and location | Episode | Route |
 | --- | --- | --- |
-| Dead Air · Relay Station | 01 First Contact | Get access key · Bldg 03 · 3s → Link relay · Bldg 02 · 4s → Extract at gate 02 |
-|  | 02 Power Cycle | Trace power · Node 01 · 3s → Restart grid · Bldg 01 · 5s → Extract at gate 04 |
-|  | 03 Trace Route | Intercept call · Node 03 · 3s → Trace source · Bldg 04 · 6s → Extract at gate 01 |
-| Dust Trail · Sunfall Ruins | 01 Dead Drop | Enter building 03 → Collect cipher · Bldg 02 · 6s → Extract at gate 02 |
-|  | 02 Ambush | Find courier · Node 02 · 3s → Recover radio · Bldg 04 · 5s → Extract at gate 03 |
-|  | 03 Cipher Run | Decode files · Bldg 01 · 6s → Send data · Node 04 · 3s → Extract at gate 03 |
-| Whiteout · Frost Array | 01 Cold Front | Check sensors · Node 02 · 3s → Restore heat · Bldg 03 · 5s → Extract at gate 04 |
+| Dead Air · Relay Station | 01 First Contact | Get access key · Bldg 03 · 3s → Patch uplink · Node 02 · 3s → Link relay · Bldg 02 · 4s → Extract at gate 02 |
+|  | 02 Power Cycle | Trace power · Node 01 · 3s → Patch uplink · Node 02 · 3s → Restart grid · Bldg 01 · 5s → Extract at gate 04 |
+|  | 03 Trace Route | Intercept call · Node 03 · 3s → Patch uplink · Node 02 · 3s → Trace source · Bldg 04 · 6s → Extract at gate 01 |
+| Dust Trail · Sunfall Ruins | 01 Dead Drop | Enter building 03 → Trace convoy · Node 02 · 3s → Collect cipher · Bldg 02 · 6s → Extract at gate 02 |
+|  | 02 Ambush | Find courier · Node 02 · 3s → Trace convoy · Node 04 · 3s → Recover radio · Bldg 04 · 5s → Extract at gate 03 |
+|  | 03 Cipher Run | Decode files · Bldg 01 · 6s → Trace convoy · Node 02 · 3s → Send data · Node 04 · 3s → Extract at gate 03 |
+| Whiteout · Frost Array | 01 Cold Front | Check sensors · Node 02 · 3s → Thaw valve · Node 04 · 3s → Restore heat · Bldg 03 · 5s → Extract at gate 04 |
 |  | 02 Chain Reaction | Cut power · Bldg 02 · 4s → Cut backup · Bldg 04 · 4s → Shut array · Bldg 01 · 5s → Extract at gate 01 |
-|  | 03 Final Signal | Destroy the command drone → Erase records · Bldg 03 · 5s → Extract at gate 03 |
-| Black Tide · Helix Port | 01 Customs Check | Scan cargo · Node 01 · 3s → Copy manifest · Bldg 01 · 4s → Extract at gate 01 |
-|  | 02 Blind Channel | Enter building 04 → Tag shipment · Node 02 · 3s → Extract at gate 03 |
+|  | 03 Final Signal | Destroy the command drone → Thaw valve · Node 02 · 3s → Erase records · Bldg 03 · 5s → Extract at gate 03 |
+| Black Tide · Helix Port | 01 Customs Check | Scan cargo · Node 01 · 3s → Read seal · Node 02 · 3s → Copy manifest · Bldg 01 · 4s → Extract at gate 01 |
+|  | 02 Blind Channel | Enter building 04 → Read seal · Node 04 · 3s → Tag shipment · Node 02 · 3s → Extract at gate 03 |
 |  | 03 Ship to Shore | Board crane · Bldg 04 · 5s → Track vessel · Node 03 · 3s → Signal ship · Node 04 · 3s → Extract at gate 02 |
-|  | 04 Last Ferry | Find terminal · Node 01 · 3s → Lower ramp · Bldg 02 · 6s → Extract at gate 04 |
-| Flashpoint · Ember Works | 01 Red Shift | Enter building 02 → Start coolant · Bldg 03 · 5s → Extract at gate 03 |
-|  | 02 Heat Sink | Open valve · Node 04 · 3s → Seal tank · Node 03 · 3s → Extract at gate 01 |
-|  | 03 Pressure Drop | Read gauge · Node 02 · 3s → Vent steam · Bldg 03 · 6s → Extract at gate 02 |
-|  | 04 Meltdown | Destroy the command drone → Trip breaker · Node 02 · 5s → Extract at gate 04 |
-| Wild Signal · Canopy Lab | 01 Lost Patrol | Enter building 03 → Find tracks · Node 01 · 3s → Extract at gate 02 |
-|  | 02 Fern Crossing | Find recorder · Bldg 01 · 4s → Test signal · Node 03 · 3s → Extract at gate 04 |
+|  | 04 Last Ferry | Find terminal · Node 01 · 3s → Read seal · Node 02 · 3s → Lower ramp · Bldg 02 · 6s → Extract at gate 04 |
+| Flashpoint · Ember Works | 01 Red Shift | Enter building 02 → Cut fuel · Node 02 · 3s → Start coolant · Bldg 03 · 5s → Extract at gate 03 |
+|  | 02 Heat Sink | Open valve · Node 04 · 3s → Cut fuel · Node 02 · 3s → Seal tank · Node 03 · 3s → Extract at gate 01 |
+|  | 03 Pressure Drop | Read gauge · Node 02 · 3s → Cut fuel · Node 04 · 3s → Vent steam · Bldg 03 · 6s → Extract at gate 02 |
+|  | 04 Meltdown | Destroy the command drone → Cut fuel · Node 04 · 3s → Trip breaker · Node 02 · 5s → Extract at gate 04 |
+| Wild Signal · Canopy Lab | 01 Lost Patrol | Enter building 03 → Check tracks · Node 02 · 3s → Find tracks · Node 01 · 3s → Extract at gate 02 |
+|  | 02 Fern Crossing | Find recorder · Bldg 01 · 4s → Check tracks · Node 02 · 3s → Test signal · Node 03 · 3s → Extract at gate 04 |
 |  | 03 Silent Grove | Mark trail · Node 04 · 3s → Enter building 04 → Recover tape · Bldg 02 · 5s → Extract at gate 02 |
 |  | 04 Field Notes | Copy logs · Bldg 01 · 5s → Send logs · Node 02 · 3s → Hide trail · Node 01 · 3s → Extract at gate 03 |
-| Night Run · Meridian Line | 01 Turnstile | Find pass · Node 01 · 3s → Unlock gates · Bldg 02 · 4s → Extract at gate 02 |
-|  | 02 Blue Express | Read board · Node 02 · 3s → Route train · Bldg 04 · 5s → Extract at gate 01 |
+| Night Run · Meridian Line | 01 Turnstile | Find pass · Node 01 · 3s → Divert rail · Node 02 · 3s → Unlock gates · Bldg 02 · 4s → Extract at gate 02 |
+|  | 02 Blue Express | Read board · Node 02 · 3s → Divert rail · Node 04 · 3s → Route train · Bldg 04 · 5s → Extract at gate 01 |
 |  | 03 Switchyard | Enter building 01 → Reset points · Node 04 · 3s → Open tunnel · Bldg 03 · 5s → Extract at gate 03 |
-|  | 04 Midnight Local | Start train · Bldg 02 · 5s → Clear track · Node 03 · 5s → Extract at gate 03 |
-| Thin Air · Summit Ridge | 01 Base Camp | Locate crew · Node 02 · 3s → Warm radio · Bldg 03 · 4s → Extract at gate 01 |
+|  | 04 Midnight Local | Start train · Bldg 02 · 5s → Divert rail · Node 02 · 3s → Clear track · Node 03 · 5s → Extract at gate 03 |
+| Thin Air · Summit Ridge | 01 Base Camp | Locate crew · Node 02 · 3s → Align dish · Node 04 · 3s → Warm radio · Bldg 03 · 4s → Extract at gate 01 |
 |  | 02 Echo Test | Enter building 02 → Aim west dish · Node 04 · 3s → Aim east dish · Node 03 · 3s → Extract at gate 01 |
-|  | 03 Icebreaker | Tune radio · Bldg 01 · 5s → Fix antenna · Node 02 · 3s → Extract at gate 04 |
-|  | 04 Zenith | Destroy the command drone → Send distress · Bldg 03 · 6s → Extract at gate 02 |
-| Aftermath · Red Mesa | 01 Gatekeepers | Find seal · Node 02 · 3s → Open gate · Bldg 03 · 5s → Extract at gate 03 |
+|  | 03 Icebreaker | Tune radio · Bldg 01 · 5s → Align dish · Node 04 · 3s → Fix antenna · Node 02 · 3s → Extract at gate 04 |
+|  | 04 Zenith | Destroy the command drone → Align dish · Node 02 · 3s → Send distress · Bldg 03 · 6s → Extract at gate 02 |
+| Aftermath · Red Mesa | 01 Gatekeepers | Find seal · Node 02 · 3s → Open passage · Node 04 · 3s → Open gate · Bldg 03 · 5s → Extract at gate 03 |
 |  | 02 Carved Path | Read tablet · Node 01 · 3s → Read glyph · Node 04 · 3s → Decode map · Node 03 · 3s → Extract at gate 04 |
-|  | 03 Buried Code | Get code · Bldg 02 · 6s → Find vault · Node 02 · 3s → Extract at gate 01 |
+|  | 03 Buried Code | Get code · Bldg 02 · 6s → Open passage · Node 04 · 3s → Find vault · Node 02 · 3s → Extract at gate 01 |
 |  | 04 End of Line | Destroy the command drone → Set cipher · Node 03 · 5s → Seal vault · Bldg 01 · 6s → Extract at gate 03 |
 
 ## Online rooms
@@ -92,7 +103,7 @@ Invite links grant access to anyone who has them. Direct connections can reveal 
 
 ## Maps and buildings
 
-Each map is 60 × 60 world units and has four numbered, single-story buildings. Walk through an open doorway to enter. Each building has two opposite entrances and a side exit. The radar shows the walls, openings and cover. Soldiers can enter, hide behind equipment and fire through doors. Drones watch the exits from outside.
+Campaign maps measure 72 × 240 meters, with 228 meters between the starting line and the extraction line. Survival and competitive maps measure 60 × 60 meters. Each location has four numbered, single-story buildings you can enter. Walk through an open doorway to enter. Each building has two opposite entrances and a side exit. The radar shows the walls, openings and cover. Soldiers can enter, hide behind equipment and fire through doors. Drones watch the exits from outside.
 
 In Survival, to reach an interior quickly, start on **Sunfall Ruins** and hold **S** for about two seconds. You’ll back into building 03 facing the courtyard.
 
@@ -141,7 +152,9 @@ Click the game to capture the mouse again if the browser releases it. If capture
 
 ## Phone controls
 
-Gameplay uses landscape orientation. If the browser cannot switch automatically, disable rotation lock and turn your phone sideways. The rotate prompt pauses the solo simulation. Online matches continue, so turn the phone before starting. The menus and layout editor still work in portrait.
+Choose **Settings → Screen orientation**. **Auto rotate** adapts to your phone as you turn it. **Horizontal** favors landscape and **Vertical** favors portrait. The browser remembers your choice. If the phone cannot switch, rotate it manually or use the prompt to play in the current view. The prompt pauses solo play while online matches continue.
+
+The default fire buttons measure 60 and 54 pixels across. Other action buttons measure 44 pixels. If your saved buttons still look large, open **Controls → Edit layout → Reset → Save layout** to restore the smaller defaults for that orientation.
 
 For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag either **FIRE** button to aim while shooting. The two buttons share one weapon. If you press both, firing continues until you release both. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
 

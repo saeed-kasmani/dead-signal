@@ -488,9 +488,10 @@ export function createScene(canvas, s) {
   const map = s[K.MAP_ID]
   const theme = locations[map].theme ?? map
   const route = s[K.ROUTE]
-  if (!map) arena(scene, s)
+  const campaign = !!s[K.TASK_COUNT]
+  if (!map && !campaign) arena(scene, s)
   else
-    (map >= 3 ? landscape : buildMap)(scene, s, sun, hemi, {
+    (campaign || map >= 3 ? landscape : buildMap)(scene, s, sun, hemi, {
       group,
       box,
       mesh,
@@ -505,6 +506,8 @@ export function createScene(canvas, s) {
       texture,
     })
   sun.position.setLength(66)
+  const sunlight = sun.position.clone()
+  scene.add(sun.target)
   const buildings = district(scene, s, { group, box, mesh, flat, glow, decal, batch, label, texture, cyl })
   scene.fog.density *= 0.66
   const items = []
@@ -574,7 +577,7 @@ export function createScene(canvas, s) {
   }
   const overlay = new T.Scene(),
     lens = new T.PerspectiveCamera(62, 1, 0.018, 8)
-  const weather = theme ? climate(scene, overlay, theme) : atmosphere(scene, overlay)
+  const weather = theme ? climate(scene, overlay, theme) : atmosphere(scene, overlay, campaign)
   if (map >= 3) {
     scene.backgroundIntensity = [0.84, 0.28, 0.93, 0.09, 0.59, 1.25][map - 3]
     scene.backgroundRotation.y = route * 1.57 + 0.8
@@ -640,6 +643,7 @@ export function createScene(canvas, s) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1920 / innerWidth))
     renderer.setSize(innerWidth, innerHeight, false)
     lens.aspect = camera.aspect = innerWidth / innerHeight
+    lens.fov = lens.aspect < 1 ? 79 : 62
     lens.updateProjectionMatrix()
   }
   function eject(id) {
@@ -674,7 +678,11 @@ export function createScene(canvas, s) {
     const time = s[K.ELAPSED]
     camera.position.set(s[K.PX], s[K.EYE], s[K.PZ])
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')
-    weather(dt, cfg.motion)
+    if (campaign) {
+      sun.target.position.set(Math.round(s[K.PX]), 0, Math.round(s[K.PZ]))
+      sun.position.copy(sunlight).add(sun.target.position)
+    }
+    weather(dt, cfg.motion, camera.position)
     const interior = buildings.update(camera)
     bounce.position.copy(camera.position)
     bounce.position.y += 5
@@ -683,7 +691,7 @@ export function createScene(canvas, s) {
     handsFill.intensity = 1.48 - 0.88 * interior
     key.color.copy(sun.color).lerp(buildings.roofLight.color, interior)
     key.position
-      .copy(sun.position)
+      .copy(sunlight)
       .normalize()
       .applyQuaternion(camera.quaternion.clone().invert())
       .lerp(vec(0, 1, 0.1), interior)
@@ -694,7 +702,7 @@ export function createScene(canvas, s) {
     overlay.environmentIntensity = 0.81 - 0.55 * interior
     const aiming = s[K.ADS] && !s[K.RELOAD]
     zoom = T.MathUtils.damp(zoom, aiming ? 1 : 0, 21, dt)
-    camera.fov = cfg.fov * (1 - gunsInfo[s[K.GUN]].zoom * zoom)
+    camera.fov = (cfg.fov + Math.max(0, 1 - camera.aspect) * 32) * (1 - gunsInfo[s[K.GUN]].zoom * zoom)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     muzzleLight.intensity = 0
@@ -718,6 +726,10 @@ export function createScene(canvas, s) {
     for (let i = 0; i < K.SLOTS; i++) {
       const a = K.ENEMIES + i * K.STRIDE
       let d = enemies[i]
+      if (campaign && Math.hypot(s[a] - s[K.PX], s[a + 2] - s[K.PZ]) > 80) {
+        if (d) d.g.visible = false
+        continue
+      }
       if (s[a + 3] <= 0) {
         if (d?.pose && d.g.visible && s[a + 4] === K.SOLDIER && s[a + 8] > 0 && time > 0.1)
           d.pose(s, a, i, dt)
@@ -907,6 +919,7 @@ export function createScene(canvas, s) {
     fire,
     map,
     route,
+    campaign,
     get routeInfo() {
       return routeInfo
     },

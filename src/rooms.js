@@ -14,7 +14,7 @@ const clean = (name) =>
         .slice(0, 16)
     : ''
 const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < count
-const prefix = 'dead-signal-19-'
+const prefix = 'dead-signal-20-'
 const code = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 

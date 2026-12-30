@@ -10,6 +10,7 @@ const ranges = [
   [K.TEAM_SCORE, K.TEAM_SCORE + 2],
   [K.ENEMIES, K.BOLTS + 32 * 8],
   [K.SUPPLY, K.AVATARS + K.MAX_PLAYERS * K.STRIDE],
+  [K.TACTICS, K.TACTICS + K.SLOTS * K.RECORD],
   [K.PLAYERS, slot(K.MAX_PLAYERS)],
 ]
 const size = ranges.reduce((n, [a, b]) => n + b - a, 0)

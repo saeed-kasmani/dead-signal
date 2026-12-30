@@ -318,7 +318,8 @@ export function soldier(scene, map, glow, ally = false) {
     const x = player ? s[player + K.AIM_X] : s[target + K.PX] - s[a],
       z = player ? s[player + K.AIM_Z] : s[target + K.PZ] - s[a + 2]
     const distance = Math.hypot(vx, vz)
-    const face = Math.atan2(x, z)
+    const patrolling = !player && s[K.TASK_COUNT] && s[t + K.PHASE] === 0
+    const face = patrolling ? Math.sin(s[K.ELAPSED] * 0.8 + i) * 0.68 : Math.atan2(x, z)
     const speed = alive ? s[t + K.MOVING] : 0
     const sprint = smooth(speed, 5.9, 9)
     const reloadTime = player ? s[player + K.RELOAD] : 0
@@ -327,7 +328,8 @@ export function soldier(scene, map, glow, ally = false) {
       : 0
     const reload = smooth(progress, 0, 0.2) * (1 - smooth(progress, 0.75, 1))
     const traveling =
-      alive && (player ? sprint > 0.2 && !s[player + K.TRIGGER] : s[t + K.PHASE] === 1 && speed > 0)
+      alive &&
+      (player ? sprint > 0.2 && !s[player + K.TRIGGER] : (patrolling || s[t + K.PHASE] === 1) && speed > 0)
     const duck = s[t + K.DUCK]
     const stepLength = 0.71 + 0.15 * smooth(speed, 2, 4) + 0.42 * sprint - 0.19 * duck
     const settled = initialized && distance < 1.4 && dt < 0.18

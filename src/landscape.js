@@ -1,3 +1,4 @@
+import { corridor } from './corridor.js'
 import * as T from 'three'
 import { floor, paint, barrier } from './surfaces.js'
 import { winter, dust, stonework } from './maps.js'
@@ -10,24 +11,28 @@ export function landscape(scene, s, sun, hemi, api) {
   const { box, cyl, mesh, rod, vec, group, flat, glow, decal, batch, label } = api
   const id = s[K.MAP_ID],
     route = s[K.ROUTE]
+  const long = !!s[K.TASK_COUNT]
   const dock = id === 3,
     forge = id === 4,
     jungle = id === 5,
     city = id === 6,
-    ridge = id === 7,
-    mesa = id === 8
+    ridge = id === 7 || id === 2,
+    mesa = id === 8 || id === 1
   const g = group(scene)
-  let seed = 127 * id + route
+  let seed = 1 + 127 * id + route
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const pick = (items) => items[Math.floor(rand() * items.length)]
   const [fog, sunlight, ambient, intensity, accent] = [
+    [0x98aeba, 0xffeada, 0xcadff6, 2.31, 0x83eeff],
+    [0xf1b578, 0xffd997, 0xffedd2, 3.05, 0xffb537],
+    [0x667e9b, 0xc3daff, 0xd5ebff, 2.35, 0xff9e45],
     [0x91b6c8, 0xffedca, 0xb9e2ff, 2.2, 0xffad37],
     [0x6b372e, 0xff8744, 0xd7b7a2, 2.1, 0xff531a],
     [0x709181, 0xffefa2, 0xd8f6da, 3.3, 0xbbec55],
     [0x303555, 0x89affe, 0xb5c6ff, 1.05, 0x4aecff],
     [0xaabbd1, 0xfff5e4, 0xbfe1ff, 2.05, 0xffad3b],
     [0xe6976a, 0xffcb86, 0xf6d8aa, 3.4, 0xffb537],
-  ][id - 3]
+  ][id]
   scene.fog = new T.FogExp2(fog, jungle ? 0.031 : city ? 0.017 : 0.021)
   hemi.color.set(ambient)
   hemi.groundColor.set(city ? 0x884d83 : jungle ? 0x50713a : forge ? 0xa04c2e : 0x9e9792)
@@ -37,7 +42,11 @@ export function landscape(scene, s, sun, hemi, api) {
   sun.position.set(route % 2 ? 18 : -18, 10 + route * 4, -11)
   const deck = floor.clone()
   deck.color.set(jungle ? 0x677156 : city ? 0x424d67 : forge ? 0x686059 : 0x82919a)
-  decal(g, ridge ? winter : mesa ? dust : deck, 0, 0, 0, 64, 64, true)
+  const ground = ridge ? winter : mesa ? dust : id === 0 ? floor : deck
+  if (long) {
+    for (const z of [-90, -30, 30, 90]) decal(g, ground, 0, 0, z, 76, 60, true)
+    corridor(g, s, api, accent)
+  } else decal(g, ground, 0, 0, 0, 64, 64, true)
   const iron = paint(0x263642),
     steel = paint(0x819099),
     orange = paint(forge ? 0x983a21 : 0xd57723)
@@ -70,7 +79,7 @@ export function landscape(scene, s, sun, hemi, api) {
     }
   }
   const yardLabel = label(
-    ['CARGO', 'CAUTION', 'BIO', 'TRANSIT', 'NORTH', 'VI'][id - 3],
+    ['RELAY', 'RESTRICTED', 'ICE', 'CARGO', 'CAUTION', 'BIO', 'TRANSIT', 'NORTH', 'VI'][id],
     '#11202a',
     '#f3dfa9',
     130,
@@ -132,10 +141,20 @@ export function landscape(scene, s, sun, hemi, api) {
       }
   }
   // Four distinct approaches to the perimeter.
-  for (let side = 0; side < 4; side++) {
-    const rim = group(g)
+  const perimeter = long
+    ? [
+        [0, 0, -90],
+        [2, 0, 90],
+        ...[-90, -30, 30, 90].flatMap((z) => [
+          [1, -6, z],
+          [3, 6, z],
+        ]),
+      ]
+    : [0, 1, 2, 3].map((side) => [side, 0, 0])
+  for (const [side, x0, z0] of perimeter) {
+    const rim = group(g, x0, 0, z0)
     rim.rotation.y = (side * pi) / 2
-    box(rim, mesa ? stonework[3] : barrier, 0, 0.7, -30.9, 62, 1.4, 1)
+    box(rim, mesa ? stonework[3] : barrier, 0, 0.7, -30.55, long && side % 2 === 0 ? 74 : 62, 1.4, 1)
     if (!mesa && !jungle)
       for (let x = -29; x <= 29; x += 4) {
         box(rim, iron, x, 1.6, -30.7, 0.12, 3.2, 0.12)
@@ -174,8 +193,20 @@ export function landscape(scene, s, sun, hemi, api) {
         boulder(rim, x, 2, -35, 5, 5, 4, pick(leaves))
       }
       for (let i = -3; i <= 3; i++) {
-        const hoop = group(rim, i * 5, 0, -34)
+        const hoop = group(rim, i * 5, 0, long ? -44 : -34)
         mesh(hoop, new T.TorusGeometry(11, 0.18, 6, 20, pi), steel, 0, 0, 0).rotation.y = pi / 2
+      }
+    }
+    if (id === 0) {
+      for (let x = -26; x < 32; x += 12) {
+        const h = 9 + rand() * 19
+        box(rim, steel, x, h / 2, -42, 11.8, h, 12)
+        box(rim, iron, x, h, -42, 12, 0.34, 12.35)
+        for (let y = 3; y < h - 1; y += 2.6) {
+          box(rim, iron, x, y, -35.96, 11.3, 1.29, 0.12)
+          for (let j = -4; j <= 4; j += 2)
+            if (rand() < 0.28) box(rim, rand() < 0.5 ? white : light, x + j, y, -35.88, 1.62, 0.93, 0.08)
+        }
       }
     }
     if (city)
@@ -241,7 +272,7 @@ export function landscape(scene, s, sun, hemi, api) {
         box(rim, stonework[0], x, 13.6, -33, 15, 0.58, 3.7)
       }
   }
-  if (dock || city || forge) {
+  if (!long && (dock || city || forge)) {
     for (let x of [-13, 13]) {
       for (let z = -28; z < 30; z += 3) box(g, light, x, 0.013, z, 0.06, 0.014, 1.8)
       if (city || forge) {

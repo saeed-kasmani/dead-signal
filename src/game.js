@@ -93,7 +93,7 @@ let keys = new Set(),
 const coarse = matchMedia('(pointer:coarse)').matches
 const touch = coarse ? touchLayout() : null
 const orientation = coarse ? phoneOrientation() : null
-const portrait = () => coarse && innerHeight > innerWidth
+const wrongOrientation = () => orientation?.blocked()
 function resetInput() {
   keys.clear()
   fingers.clear()
@@ -109,7 +109,7 @@ function aimFriction() {
 }
 const gyro = coarse
   ? gyroscope(cfg, save, (dx, dy) => {
-      if (mode !== 'live' || portrait() || document.hidden || s[K.HP] <= 0 || s[K.END]) return
+      if (mode !== 'live' || wrongOrientation() || document.hidden || s[K.HP] <= 0 || s[K.END]) return
       const gain = aimFriction() * (aim ? ((1 - guns[s[K.GUN]].zoom) * cfg.adsSpeed) / 100 : 1)
       yaw += dx * gain
       pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * gain * (cfg.invert ? -1 : 1)))
@@ -125,7 +125,7 @@ function resize() {
   el.width = innerWidth
   el.height = innerHeight
   touch?.resize()
-  if (mode === 'live' && portrait()) {
+  if (mode === 'live' && coarse) {
     resetInput()
     s[K.JUMP] = s[K.LOAD] = s[K.SELECT] = s[K.TRIGGER] = s[K.ADS] = 0
   }
@@ -377,7 +377,7 @@ function lock() {
 }
 $('turnMenu').onclick = () => pause()
 function play() {
-  if (coarse && (portrait() || document.fullscreenElement)) orientation.request()
+  orientation?.request()
   $('error').hidden = true
   if (mode !== 'paused' && !room.active) {
     s.fill(0)
@@ -391,7 +391,10 @@ function play() {
     layer.wave()
   }
   try {
-    if (scene && (scene.map !== s[K.MAP_ID] || scene.route !== s[K.ROUTE])) {
+    if (
+      scene &&
+      (scene.campaign !== !!s[K.TASK_COUNT] || scene.map !== s[K.MAP_ID] || scene.route !== s[K.ROUTE])
+    ) {
       scene.dispose()
       scene = null
     }
@@ -695,7 +698,7 @@ function embers(t) {
   }
 }
 function simulating() {
-  return (mode === 'live' && (!portrait() || room.active)) || (mode === 'paused' && room.active)
+  return (mode === 'live' && (!wrongOrientation() || room.active)) || (mode === 'paused' && room.active)
 }
 function frame(now) {
   requestAnimationFrame(frame)

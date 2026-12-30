@@ -20,19 +20,28 @@ const names = {
 const online = { SCORES: 'showScores', MIC: 'mic' }
 
 function defaults(w, h) {
-  const top = Math.min(84, Math.max(35, h - 284))
+  const vertical = h > w
+  const top = vertical ? 127 : Math.max(32, Math.min(84, h - 254))
+  const inset = vertical ? 56 : 72
+  const bottom = vertical ? 148 : 111
   return [
-    { x: 88, y: h - 138, r: 41, label: 'FIRE' },
-    { x: w - 77, y: h - 147, r: 48, label: 'MOVE' },
-    { x: w - 158, y: h - 130, r: 27, label: 'ADS' },
-    { x: w - 61, y: h - 224, r: 27, label: 'LOAD' },
-    { x: w - 135, y: h - 202, r: 27, label: 'SWAP' },
-    { x: Math.max(155, w - 211), y: h - 185, r: 26, label: 'JUMP' },
-    { x: w < 410 ? 88 : 183, y: h - (w < 410 ? 218 : 121), r: 26, label: 'DUCK' },
+    { x: inset, y: h - bottom, r: 30, label: 'FIRE' },
+    { x: w - inset, y: h - bottom, r: 35, label: 'MOVE' },
+    { x: w - inset - 65, y: h - bottom + 8, r: 22, label: 'ADS' },
+    { x: w - inset + 15, y: h - bottom - 68, r: 22, label: 'LOAD' },
+    { x: w - inset - 37, y: h - bottom - 65, r: 22, label: 'SWAP' },
+    { x: vertical ? inset : w - inset - 91, y: h - bottom - 59, r: 22, label: 'JUMP' },
+    { x: inset + 61, y: h - bottom + 6, r: 22, label: 'DUCK' },
     { x: w - 40, y: top, r: 22, label: 'II' },
-    { x: w - 103, y: top, r: 28, label: 'SCORES' },
-    { x: w - 170, y: top, r: 26, label: 'MIC' },
-    { x: w < 520 ? w - 70 : w - 236, y: h - (w < 520 ? 302 : 107), r: 37, label: 'FIRE2', action: 'FIRE' },
+    { x: w - 93, y: top, r: 22, label: 'SCORES' },
+    { x: w - 146, y: top, r: 22, label: 'MIC' },
+    {
+      x: vertical ? w - inset : w - inset - 128,
+      y: h - bottom - (vertical ? 127 : 0),
+      r: 27,
+      label: 'FIRE2',
+      action: 'FIRE',
+    },
   ]
 }
 
@@ -225,7 +234,7 @@ export function touchLayout() {
       distance = Infinity
     for (const b of buttons) {
       const d = Math.hypot(b.x - x, b.y - y)
-      if (d <= b.r + 4 && d < distance) {
+      if (d <= b.r + 7 && d < distance) {
         nearest = b
         distance = d
       }

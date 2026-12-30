@@ -76,7 +76,7 @@ export function paint(tint, roughness = 0.57, metalness = 0.32) {
   }
   return m
 }
-export function atmosphere(scene, overlay) {
+export function atmosphere(scene, overlay, campaign) {
   scene.background = skyMap
   scene.environment = overlay.environment = skyMap
   scene.environmentIntensity = 0.35
@@ -86,7 +86,7 @@ export function atmosphere(scene, overlay) {
   scene.backgroundIntensity = 0.97
   // Distort the reflected scene only where water collects. The regular
   // concrete beneath still receives shadows and shows through dry spots.
-  if (!matchMedia('(pointer:coarse)').matches) {
+  if (!campaign && !matchMedia('(pointer:coarse)').matches) {
     const water = new Reflector(new T.PlaneGeometry(60, 60), {
       textureWidth: 640,
       textureHeight: 360,
@@ -149,7 +149,8 @@ export function atmosphere(scene, overlay) {
   )
   rain.frustumCulled = false
   scene.add(rain)
-  return (dt, motion) => {
+  return (dt, motion, eye) => {
+    rain.position.set(eye.x, 0, eye.z)
     rain.visible = motion
     if (!motion) return
     const a = mist.attributes.position

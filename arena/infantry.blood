@@ -32,10 +32,14 @@ priv fn next_leg(mut s: [f64], a: u64, t: u64) {
     if clear_path(s,x,z,tx,tz) { return }
     // Reverse Dijkstra. Scratch records hold x, z, distance and visited flag.
     let start = NAV
-    let finish = start+BOXES*16
+    let count = 0u64
     for i in 0..BOXES*4 {
         let b = COVER+i/4*5
-        let k = start+i*4
+        // Restrict graph vertices to the current local detour.
+        if s[b+4] <= 0.0 { continue }
+        if s[TASK_COUNT] > 0.0 && (s[b] < smaller(x,tx)-11.0 || s[b] > larger(x,tx)+11.0 || s[b+1] < smaller(z,tz)-11.0 || s[b+1] > larger(z,tz)+11.0) { continue }
+        let k = start+count*4
+        count += 1
         let u = if i%2 == 0 { -1.0 } else { 1.0 }
         let v = if i%4 < 2 { -1.0 } else { 1.0 }
         s[k] = s[b]+u*(s[b+2]+0.52)
@@ -43,6 +47,7 @@ priv fn next_leg(mut s: [f64], a: u64, t: u64) {
         s[k+2] = 1000.0
         s[k+3] = 0.0
     }
+    let finish = start+count*4
     s[finish] = tx
     s[finish+1] = tz
     s[finish+2] = 0.0
@@ -51,10 +56,10 @@ priv fn next_leg(mut s: [f64], a: u64, t: u64) {
     s[t+WAY_X] = x
     s[t+WAY_Z] = z
     let best = 1000.0
-    for _ in 0..(BOXES*4+1) {
+    for _ in 0..(count+1) {
         let pick = 0u64
         let cost = best
-        for j in 0..(BOXES*4+1) {
+        for j in 0..(count+1) {
             let k = start+j*4
             if s[k+3] == 0.0 && s[k+2] < cost {
                 pick = k
@@ -71,7 +76,7 @@ priv fn next_leg(mut s: [f64], a: u64, t: u64) {
             s[t+WAY_X] = u
             s[t+WAY_Z] = v
         }
-        for i in 0..BOXES*4 {
+        for i in 0..count {
             let k = start+i*4
             if s[k+3] != 0.0 { continue }
             let candidate = cost+dist(u,v,s[k],s[k+1])
@@ -95,6 +100,7 @@ priv fn position(mut s: [f64], a: u64, t: u64) {
     let breach = indoors(s,s[PX],s[PZ])
     for i in 0..BOXES {
         let b = COVER+i*5
+        if s[b+4] <= 0.0 || (s[TASK_COUNT] > 0.0 && dist(s[b],s[b+1],s[a],s[a+2]) > 12.0) { continue }
         let low = s[b+4] < 1.45
         for j in 0..8u64 {
             let lateral = j%2 == 0
@@ -109,6 +115,7 @@ priv fn position(mut s: [f64], a: u64, t: u64) {
             let z = s[b+1]+nz*(s[b+3]+0.54)+nx*sign*tangent
             let px = if low { x } else { x+nz*sign*(edge*(width+0.65)-tangent) }
             let pz = if low { z } else { z+nx*sign*(edge*(width+0.65)-tangent) }
+            if s[TASK_COUNT] > 0.0 && (sq(px) > sq(LONG_X-0.5) || sq(pz) > sq(LONG_Z-0.5) || !clear_path(s,s[a],s[a+2],x,z)) { continue }
             let range = dist(x,z,s[PX],s[PZ])
             if range < (if breach { 2.15 } else { 4.0 }) || inside(s,x,0.0,z,0.4) || !clear_path(s,x,z,px,pz) { continue }
             if sight(s,x,0.98,z) || !sight(s,px,1.53,pz) { continue }
@@ -131,7 +138,7 @@ priv fn position(mut s: [f64], a: u64, t: u64) {
             s[t+PEEK_Z] = pz
         }
     }
-    if post == 0.0 && sight(s,s[a],s[a+1],s[a+2]) {
+    if post == 0.0 && (s[TASK_COUNT] > 0.0 || sight(s,s[a],s[a+1],s[a+2])) {
         s[t+HIDE_X] = s[a]
         s[t+HIDE_Z] = s[a+2]
         s[t+PEEK_X] = s[a]
@@ -168,11 +175,7 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
     s[a+5] = tick(s[a+5])
     s[a+9] = tick(s[a+9])
     s[t+TRACER] = tick(s[t+TRACER])
-    // Guards stay at their posts until a nearby player is visible or a
-    // shot hits them. Distant posts do not swarm the squad on deployment.
-    if s[TASK_COUNT] > 0.0 && s[t+PHASE] == 0.0 && s[a+3] == s[a+8] {
-        if dist(s[PX],s[PZ],s[a],s[a+2]) > 15.0 || !sight(s,s[a],s[a+1],s[a+2]) { return }
-    }
+    if s[TASK_COUNT] > 0.0 && !watch(mut s,a,slot,t) { return }
     let mode = s[t+PHASE]
     let flanked = dist(s[PX],s[PZ],s[t+SOURCE_X],s[t+SOURCE_Z]) > 4.0
     if mode == 4.0 && s[a+9] > 0.06 {
@@ -226,7 +229,7 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
         let z = s[t+HIDE_Z]
         if advance(mut s,a,t,x,z,3.7) {
             s[t+PHASE] = if s[t+VOLLEYS] >= 2.0 || flanked { 0.0 } else { 2.0 }
-            s[a+5] = 1.12+slot.to_f64()*0.08-s[LEVEL]*0.22
+            s[a+5] = 1.12+(slot%8).to_f64()*0.08-s[LEVEL]*0.22
         }
     }
     let crouch = if s[t+PHASE] == 2.0 { 1.0 } else { 0.0 }
