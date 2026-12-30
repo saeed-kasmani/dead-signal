@@ -522,9 +522,40 @@ assert.equal(s[K.ON_TARGET], 0)
 assert.equal(s[K.GUIDE_Z], 0, 'no aim assist through a container')
 for (const mode of [1, 3]) {
   match(mode)
-  s.set([0, 1.53, 9, 72, K.SOLDIER, 0, 0.35, 1, 72, 0], K.ENEMIES)
+  step()
+  const enemy = K.AVATARS + K.STRIDE
+  function noAssist(reason) {
+    step(3)
+    assert.equal(s[K.ON_TARGET], 0, reason)
+    assert.equal(s[K.GUIDE_Z], 0, reason)
+  }
+  noAssist('spawn protection')
+  s[guest + K.SHIELD] = 0
   step(3)
-  assert.equal(s[K.ON_TARGET], 0)
-  assert.equal(s[K.GUIDE_Z], 0)
+  assert.equal(s[K.ON_TARGET], enemy)
+  s[enemy] = 1
+  step(3)
+  assert.ok(s[K.GUIDE_X] > 0 && !s[K.ON_TARGET], 'guide a near miss')
+  if (mode === 3) {
+    s[guest + K.TEAM] = 0
+    noAssist('teammate')
+    s[guest + K.TEAM] = 1
+  }
+  s[guest + K.ACTIVE] = 0
+  noAssist('disconnected')
+  s[guest + K.ACTIVE] = 1
+  s[guest + K.HP] = 0
+  noAssist('dead')
+  s[guest + K.HP] = 100
+  s[K.SELF] = 1
+  noAssist('own avatar')
+  s[host + K.SHIELD] = 0
+  s[K.PZ] = s[enemy + 2]
+  s[K.AIM_Z] = 1
+  step(3)
+  assert.equal(s[K.ON_TARGET], K.AVATARS, 'guest can assist against host')
+  s[K.PX] = s[K.AVATARS] = -7.5
+  s[K.PZ] = 1
+  noAssist('avatar behind cover')
 }
-console.log('Touch sight probe, cover and competitive mode restrictions passed.')
+console.log('Touch sight probe, multiplayer host and guest guidance, cover and target exclusions passed.')

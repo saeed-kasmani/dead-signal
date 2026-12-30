@@ -1310,22 +1310,24 @@ body > #scoreboard {
   }
 }
 @media (pointer: coarse) {
-  #panel:has(#phoneHelp:not([hidden])) {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) {
     width: min(92vw, 510px);
     left: 6vw;
     top: 50%;
   }
-  #panel:has(#phoneHelp:not([hidden])) h2 {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) h2 {
     font-size: clamp(27px, 5vh, 48px);
     margin: 0 0 8px;
   }
-  #phoneHelp {
+  #phoneHelp,
+  #phoneAim {
     margin-top: 12px;
     border-top: 2px solid var(--red);
   }
   #phoneHelp label {
     height: 38px;
   }
+  #phoneAim input[type='checkbox'],
   #phoneHelp input[type='checkbox'] {
     width: 21px;
     height: 21px;
@@ -1335,8 +1337,8 @@ body > #scoreboard {
     margin-top: 10px;
   }
 }
-@media (pointer: coarse) and (max-height: 540px) and (min-width: 570px) {
-  #panel:has(#phoneHelp:not([hidden])) {
+@media (pointer: coarse) and (max-height: 540px) and (min-width: 560px) {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) {
     width: min(87vw, 710px);
     display: grid;
     grid-template-columns: 1fr 0.85fr;
@@ -1349,17 +1351,18 @@ body > #scoreboard {
   #panel #phoneHelp label {
     height: 45px;
   }
-  #panel:has(#phoneHelp:not([hidden])) h2 {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) h2 {
     grid-column: 1/-1;
     display: block;
   }
-  #panel:has(#phoneHelp:not([hidden])) .eyebrow {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) .eyebrow {
     display: none;
   }
-  #panel:has(#phoneHelp:not([hidden])) #panelActions {
+  #panel:has(:is(#phoneHelp, #phoneAim):not([hidden])) #panelActions {
     grid-column: 1/-1;
   }
-  #phoneHelp {
+  #phoneHelp,
+  #phoneAim {
     margin-top: 0;
   }
 }
@@ -1395,4 +1398,52 @@ body > #scoreboard {
 }
 #editTouch {
   -webkit-tap-highlight-color: transparent;
+}
+
+#gyroStatus {
+  font: 12px/1.5 var(--mono);
+  color: #d6dce0;
+  margin-top: 10px;
+  min-height: 3em;
+}
+@media (pointer: coarse) {
+  #panel:has(#phoneAim:not([hidden])) label {
+    height: clamp(35px, 5.5dvh, 49px);
+  }
+  #phoneAim input[type='range'] {
+    width: 38%;
+  }
+  #phoneAim label {
+    letter-spacing: 0.045em;
+  }
+}
+@media (pointer: coarse) and (max-height: 540px) and (min-width: 560px) {
+  #panel:has(#phoneAim:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4vw;
+  }
+  #panel:has(#phoneAim:not([hidden])) #settings label {
+    height: clamp(29px, 9dvh, 42px);
+  }
+  #panel #phoneAim label {
+    height: clamp(36px, 11dvh, 49px);
+  }
+}
+
+@media (pointer: coarse) and (max-height: 640px) and (max-width: 559px) {
+  #panel:has(#phoneAim:not([hidden])) .eyebrow {
+    display: none;
+  }
+  #panel:has(#phoneAim:not([hidden])) {
+    left: 4vw;
+  }
+}
+@media (pointer: coarse) and (max-height: 540px) and (min-width: 560px) and (max-width: 660px) {
+  #panel:has(#phoneAim:not([hidden])) label {
+    font-size: 14px;
+    letter-spacing: 0.025em;
+  }
+  #panel:has(#phoneAim:not([hidden])) input[type='range'] {
+    width: 33%;
+  }
 }

@@ -28,7 +28,7 @@ Voice can stay live while paused and between rounds. Leaving the room, changing 
 
 Hold **Tab** during play or tap **Scores** on touch devices. The scoreboard shows kills, deaths and assists, sorted by kills, then assists and fewer deaths. You earn an assist when another player finishes an opponent you damaged within the previous eight seconds. An enemy life can earn you one assist. Your stats persist through respawns and reset each match. The final scoreboard is in the lobby.
 
-To disable the droplets and ground marks locally, open **Settings** and uncheck **Blood effects**. This leaves damage and scoring unchanged.
+Eliminating a soldier or opposing player produces a brief red splash at the impact. To disable splashes, droplets and ground marks locally, open **Settings** and uncheck **Blood effects**. This leaves damage and scoring unchanged.
 
 ### Connection help and privacy
 
@@ -89,7 +89,15 @@ Click the game to capture the mouse again if the browser releases it. If capture
 
 For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag **FIRE** to aim while shooting. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
 
-Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. **Aim assist** gently corrects small misses and slows movement over a visible enemy. **Auto-fire** fires when your crosshair is on a target. Both start enabled in solo and co-op on touchscreens. Both are disabled against other players.
+Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. **Auto-fire** starts enabled in solo and co-op. In Versus and Team Deathmatch, hold **FIRE** to shoot.
+
+### Gyroscope and aim assist
+
+Open **Settings** from the main menu or tap **II → Settings** while playing. The browser saves these choices locally.
+
+- **Gyroscope aim** starts off. Enable it and allow motion access if prompted. Swipe to turn, then tilt your phone for small corrections. Start with **Gyro sensitivity** at 100%. Lower it if your aim feels shaky or increase it to turn farther with less movement. The range is 10–300%. **Invert Y axis** also affects tilt.
+- **Aim assist** starts on for phones in every mode, including Versus and Team Deathmatch. It slows aim over an exposed enemy and nudges small misses toward a visible target while you touch the screen or tilt. It ignores teammates and spawn-protected players. Adjust **Assist strength** from 5–100% or switch aim assist off entirely.
+- If the sensor is unavailable, open the [HTTPS game link](https://saeed-kasmani.github.io/dead-signal/) in a browser with motion access. Check site permissions and toggle gyroscope aim off and on again. Touch aiming still works without a sensor.
 
 ### Save your layout
 

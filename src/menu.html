@@ -70,7 +70,7 @@
 <div id="keys" hidden></div>
 <div id="phoneHelp" hidden>
 <label>Sprint at full push<input type="checkbox" id="autoSprint"></label>
-<label>Aim assist · AI only<input type="checkbox" id="aimAssist"></label>
+<label>Aim assist · All modes<input type="checkbox" id="aimAssist"></label>
 <label>Auto-fire · AI only<input type="checkbox" id="autoFire"></label>
 <label>ADS speed<input type="range" min="30" max="140" step="5" id="adsSpeed"><output></output></label>
 </div>
@@ -83,6 +83,12 @@
 <label>Blood effects<input type="checkbox" id="blood"></label>
 <label>Invert Y axis<input type="checkbox" id="invert"></label>
 </div>
+<div id="phoneAim" hidden>
+<label>Assist strength<input type="range" min="5" max="100" step="5" id="assistStrength"><output></output></label>
+<label>Gyroscope aim<input type="checkbox" id="gyro" aria-describedby="gyroStatus"></label>
+<label>Gyro sensitivity<input type="range" min="10" max="300" step="5" id="gyroSens"><output></output></label>
+<div id="gyroStatus" role="status">Turn on to aim by tilting your phone.</div>
+</div>
 <div id="panelActions">
 <button id="close"><svg><use href="#back"/></svg>Back</button>
 <button class="primary" id="editTouch" hidden>Edit layout</button>
@@ -90,7 +96,7 @@
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.6</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V1.7</small>
 </footer>
 </div>
 <dialog id="touchEditor" aria-label="Touch layout">

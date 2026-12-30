@@ -1,3 +1,4 @@
+import { gyroscope } from './gyro.js'
 import { touchLayout } from './touch.js'
 import { rooms } from './rooms.js'
 import { slot } from './network.js'
@@ -48,6 +49,9 @@ let cfg = {
   sens: 100,
   autoSprint: true,
   aimAssist: true,
+  assistStrength: 50,
+  gyro: false,
+  gyroSens: 100,
   autoFire: true,
   adsSpeed: 80,
   fov: 71,
@@ -83,6 +87,20 @@ let keys = new Set(),
 const coarse = matchMedia('(pointer:coarse)').matches
 const touch = coarse ? touchLayout() : null
 const fingers = new Map()
+let lastTilt = -Infinity,
+  finishDelay = 0
+function aimFriction() {
+  return cfg.aimAssist && s[K.ON_TARGET] ? 1 - cfg.assistStrength * 0.007 : 1
+}
+const gyro = coarse
+  ? gyroscope(cfg, save, (dx, dy) => {
+      if (mode !== 'live' || document.hidden || s[K.HP] <= 0 || s[K.END]) return
+      const gain = aimFriction() * (aim ? ((1 - guns[s[K.GUN]].zoom) * cfg.adsSpeed) / 100 : 1)
+      yaw += dx * gain
+      pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * gain * (cfg.invert ? -1 : 1)))
+      lastTilt = performance.now()
+    })
+  : null
 let joyX = 0,
   joyY = 0
 function resize() {
@@ -138,6 +156,8 @@ for (const id of [
   'invert',
   'autoSprint',
   'aimAssist',
+  'assistStrength',
+  'gyroSens',
   'autoFire',
   'adsSpeed',
 ]) {
@@ -198,6 +218,12 @@ function showPanel(name) {
   $('keys').hidden = name !== 'Controls'
   $('phoneHelp').hidden = !coarse || name !== 'Controls'
   $('settings').hidden = name !== 'Settings'
+  $('phoneAim').hidden = !coarse || name !== 'Settings'
+  if (coarse) {
+    const assist = $('aimAssist').parentElement
+    if (name === 'Settings') $('phoneAim').prepend(assist)
+    else if (name === 'Controls') $('autoSprint').parentElement.after(assist)
+  }
   $('level').disabled = mode === 'paused'
   document.querySelector('#panel h2').textContent = name
 }
@@ -281,7 +307,7 @@ const room = rooms(
   () => screen('home'),
 )
 function pause() {
-  if (mode !== 'live') return
+  if (mode !== 'live' || finishDelay) return
   s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = s[K.ADS] = s[K.TRIGGER] = 0
   room.showBoard(false)
   screen('paused')
@@ -321,6 +347,9 @@ function play() {
   lock()
   document.activeElement?.blur()
   room.showBoard(false)
+  finishDelay = 0
+  lastTilt = -Infinity
+  gyro?.reset()
   mode = 'live'
   sound.weather(true, s[K.INDOORS])
   menu.hidden = true
@@ -432,7 +461,7 @@ canvas.onpointermove = (e) => {
     joyY = -(f.dy = (power * dy) / Math.max(1, length))
   }
   if (f.type === 'LOOK' || f.type === 'FIRE' || f.type === 'ADS') {
-    const gain = 2.4 * (aim ? cfg.adsSpeed / 100 : 1) * (cfg.aimAssist && s[K.ON_TARGET] ? 0.65 : 1)
+    const gain = 2.4 * (aim ? cfg.adsSpeed / 100 : 1) * aimFriction()
     // Long swipes turn quickly, short movements keep fine aim.
     const flick = aim ? 1 : 1 + Math.min(0.65, Math.max(0, Math.abs(dx) - 4) * 0.036)
     look(dx * gain * flick, dy * gain * 0.8)
@@ -469,19 +498,33 @@ function writeAim() {
 }
 function touchSight() {
   s[K.ON_TARGET] = 0
-  if (mode !== 'live' || s[K.ONLINE] === 1 || s[K.ONLINE] === 3 || (!cfg.aimAssist && !cfg.autoFire))
-    return false
+  const automatic = cfg.autoFire && (s[K.ONLINE] === 0 || s[K.ONLINE] === 2)
+  if (mode !== 'live' || (!cfg.aimAssist && !automatic)) return false
   wasm.step(ptr, s.length, 3)
-  if (cfg.aimAssist && fingers.size && (s[K.GUIDE_X] || s[K.GUIDE_Z])) {
+  if (
+    cfg.aimAssist &&
+    (fingers.size || performance.now() - lastTilt < 180) &&
+    (s[K.GUIDE_X] || s[K.GUIDE_Z])
+  ) {
     const turn = Math.atan2(s[K.GUIDE_X], -s[K.GUIDE_Z]) - yaw
-    const weight = aim ? 0.13 : 0.09
+    const weight = ((aim ? 0.13 : 0.09) * cfg.assistStrength) / 50
     yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * weight
     pitch += (Math.asin(s[K.GUIDE_Y]) - pitch) * weight
     writeAim()
   }
-  return cfg.autoFire && s[K.ON_TARGET] > 0
+  return automatic && s[K.ON_TARGET] > 0
+}
+function finishMatch() {
+  if (room.active) room.result()
+  else screen(s[K.END] === 1 ? 'won' : 'lost')
 }
 function step() {
+  // Keep drawing the last lethal impact without advancing the finished match.
+  if (finishDelay > 0) {
+    finishDelay = Math.max(0, finishDelay - K.DT)
+    if (!finishDelay) finishMatch()
+    return
+  }
   const held = (key) => Number(keys.has(key))
   look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
   writeAim()
@@ -505,18 +548,19 @@ function step() {
   pressed = false
   s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
   if (!changed) return
-  if (room.active && s[K.END]) {
+  if (room.active && mode !== 'live' && s[K.END]) {
     room.result()
     return
   }
   if (mode !== 'live') return
+  let splash = false
   if (room.active) {
     for (let i = 0; i < K.MAX_PLAYERS; i++) {
       const p = slot(i)
       if (s[p + K.ACTIVE] && i !== s[K.SELF] && s[p + K.SHOTS] > remoteShots[i]) {
         const dx = s[p] - s[K.PX],
           dz = s[K.PZ] - s[p + K.PZ]
-        if (cfg.blood) scene.hit(p)
+        if (cfg.blood && scene.hit(p)) splash = true
         sound.rifle(Math.sin(Math.atan2(dx, dz) - yaw), Math.hypot(dx, dz))
       }
       remoteShots[i] = s[p + K.SHOTS]
@@ -533,7 +577,7 @@ function step() {
   }
   if (wave !== s[K.WAVE]) layer.wave()
   if (shots !== s[K.SHOTS]) {
-    if (cfg.blood) scene.hit(0)
+    if (cfg.blood && scene.hit(0)) splash = true
     scene.fire()
     layer.shot()
     sound.shot(s[K.GUN], s[K.RESULT], s[s[K.TARGET] + 4] === K.SOLDIER)
@@ -558,7 +602,10 @@ function step() {
     cfg.best = s[K.SCORE]
     save()
   }
-  if (s[K.END]) screen(s[K.END] === 1 ? 'won' : 'lost')
+  if (s[K.END]) {
+    if (splash) finishDelay = 0.45
+    else finishMatch()
+  }
 }
 const particles = Array.from({ length: 52 }, () => [Math.random(), Math.random(), Math.random()])
 function embers(t) {

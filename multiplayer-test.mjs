@@ -20,8 +20,13 @@ const browser = await chromium.launch({
 })
 const pages = [],
   errors = []
+const mobile = !!process.env.MOBILE
 async function open(url) {
-  const page = await browser.newPage({ viewport: { width: 900, height: 550 } })
+  const page = await browser.newPage({
+    viewport: { width: 900, height: 550 },
+    isMobile: mobile,
+    hasTouch: mobile,
+  })
   pages.push(page)
   page.on('pageerror', (e) => {
     errors.push(e.message)
@@ -41,6 +46,16 @@ async function open(url) {
     }
     const ctx = CanvasRenderingContext2D.prototype
     const draw = ctx.fillText
+    const rotate = ctx.rotate,
+      translate = ctx.translate
+    ctx.translate = function (x, y) {
+      if (this.canvas.id === 'hud') this.radar = x === 89 && y === 89
+      return translate.call(this, x, y)
+    }
+    ctx.rotate = function (angle) {
+      if (this.radar) window.yawError = Math.abs(Math.PI - Math.abs(angle))
+      return rotate.call(this, angle)
+    }
     window.hudText = new Set()
     ctx.fillText = function (text, ...args) {
       if (this.canvas.id === 'hud') window.hudText.add(String(text))
@@ -53,6 +68,23 @@ async function open(url) {
 const saw = (page, t) => page.waitForFunction((t) => window.hudText.has(t), t, { timeout: 45000 })
 async function shot(page, name) {
   if (process.env.SHOTS) await page.screenshot({ path: '.tools/' + name + '.jpg' })
+}
+async function checkPhoneAim(guest) {
+  // Nudge the guest off the host by ~3 degrees, keeping a finger down.
+  const input = await guest.context().newCDPSession(guest)
+  const touch = (type, x) =>
+    input.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x ? [{ x, y: 245, id: 1 }] : [],
+    })
+  await touch('touchStart', 370)
+  await touch('touchMove', 379)
+  await guest.waitForFunction(() => window.yawError > 0.02)
+  await guest.waitForFunction(() => window.yawError < 0.009)
+  await guest.waitForTimeout(800)
+  assert.equal(await guest.evaluate(() => window.hudText.has('PLAYER DOWN')), false)
+  await touch('touchEnd')
+  console.log('Touch aim corrected a near miss against the opposing player without auto-firing.')
 }
 async function classic() {
   const host = await open(url)
@@ -72,6 +104,7 @@ async function classic() {
   console.log('Two independent browsers joined via invite')
   await host.click('#startMatch')
   await Promise.all([saw(host, 'BRAVO'), saw(guest, 'ALPHA')])
+  if (mobile) await checkPhoneAim(guest)
   await guest.keyboard.down('f')
   await saw(host, 'RESPAWNING IN 3')
   await guest.keyboard.up('f')
@@ -169,6 +202,7 @@ async function deathmatch() {
   console.log('Fake microphones, bidirectional team audio, isolation and mute passed')
   await host.click('#startMatch')
   await Promise.all(players.map((page, i) => saw(page, i % 2 ? 'YOU   /   VIPER' : 'YOU   /   ATLAS')))
+  if (mobile) await checkPhoneAim(opponent)
   await opponent.keyboard.down('f')
   await saw(host, 'RESPAWNING IN 3')
   await opponent.keyboard.up('f')

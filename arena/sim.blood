@@ -197,6 +197,15 @@ priv fn spawn(mut s: [f64]) {
     s[SPAWN_TIMER] = if n == 0 { 0.016 } else if n == 1 { 0.65 } else { 1.45 }
 }
 
+// Live fire and aim guidance share the same opponent rules.
+priv fn targetable(s: [f64], i: u64, a: u64, versus: bool) -> bool {
+    if s[a+3] <= 0.0 { return false }
+    if !versus { return true }
+    let p = player(i)
+    if i.to_f64() == s[SELF] || s[p+ACTIVE] == 0.0 || s[p+SHIELD] > 0.0 || s[p+HP] <= 0.0 { return false }
+    s[ONLINE] != 3.0 || s[p+TEAM] != s[player(s[SELF].to_u64())+TEAM]
+}
+
 priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
     let distance = obstruction(s,s[PX],s[EYE],s[PZ],dx,dy,dz)
     let target = 0u64
@@ -205,9 +214,7 @@ priv fn ray(mut s: [f64], dx: f64, dy: f64, dz: f64, damage: f64, first: bool) {
     let count = if versus { MAX_PLAYERS } else { SLOTS }
     for i in 0..count {
         let a = (if versus { AVATARS } else { ENEMIES })+i*STRIDE
-        if s[ONLINE] == 3.0 && s[player(i)+TEAM] == s[player(s[SELF].to_u64())+TEAM] { continue }
-        if versus && (i.to_f64() == s[SELF] || s[player(i)+ACTIVE] == 0.0 || s[player(i)+SHIELD] > 0.0) { continue }
-        if s[a+3] <= 0.0 { continue }
+        if !targetable(s,i,a,versus) { continue }
         let x = s[a]-s[PX]
         let y = s[a+1]-s[EYE]
         let z = s[a+2]-s[PZ]

@@ -25,7 +25,7 @@ In Team Deathmatch the host assigns alternating team slots and distinct spawn la
 
 [voice.js](../src/voice.js) requests an audio track on an explicit click. The host sends each player the opted-in peer IDs for their channel. The lower slot calls each higher slot through PeerJS media connections. Incoming calls are checked against channel membership. Mute disables the audio track. Leaving voice stops it and tears down the media calls. The game does not record audio.
 
-[faces.js](../src/faces.js) builds a three-dimensional face from curved cross sections, shapes the features and maps one of four original face textures. [infantry.js](../src/infantry.js) drives foot placement and upper-body poses. [impacts.js](../src/impacts.js) uses two bounded instanced mesh pools for droplets and surface marks. These cosmetic effects run locally.
+[faces.js](../src/faces.js) builds a three-dimensional face from curved cross sections, shapes the features and maps one of four original face textures. [infantry.js](../src/infantry.js) drives foot placement and upper-body poses. [impacts.js](../src/impacts.js) uses two bounded instanced mesh pools for droplets and surface marks. A third pool of eight depth-tested sprites shares one procedural spray texture. A lethal hit starts a burst immediately. Tracking soldier deaths also catches multiple shotgun victims or a kill skipped between network snapshots. These cosmetic effects run locally.
 
 [src/network.js](../src/network.js) packs dynamic regions into Float32 snapshots every third host tick and at match end. Guests send controls and a sequence number. The host normalizes aim, bounds movement, validates weapon choices and stops stale inputs after 500 ms. Guests use step flag 2 to predict only movement and replay up to 12 unacknowledged ticks after a correction. Hits, scores and inventory remain host decisions. The host can modify their own game, so rooms are designed for trusted friends.
 
@@ -33,7 +33,9 @@ In Team Deathmatch the host assigns alternating team slots and distinct spawn la
 
 [src/touch.js](../src/touch.js) resolves the same control positions for editing, drawing and touch input. The `dead-signal.touch.v1` storage key holds separate portrait and landscape overrides, with normalized centers and radii in CSS pixels. Game preferences such as sprint and ADS sensitivity remain under `dead-signal.v1`.
 
-For solo and co-op, step flag 3 invokes [arena/touch.blood](../arena/touch.blood). A zero-damage ray checks normal shot geometry without changing ammo, hits or the world clock. Visible targets in a five-degree cone can guide touch aim. Both JavaScript and Blood exclude competitive modes from this query.
+In every mode, step flag 3 invokes [arena/touch.blood](../arena/touch.blood). A zero-damage ray checks normal shot geometry without changing ammo, hits or the world clock. Visible targets in a five-degree cone can guide touch aim. The same opponent checks filter both live fire and assist. The phone input handler only allows automatic fire in solo and co-op.
+
+[gyro.js](../src/gyro.js) listens for device motion after opt-in. On browsers that require [motion permission](https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEvent/requestPermission_static), it requests access on a user gesture. The handler converts [rotation rates](https://www.w3.org/TR/orientation-event/) into screen-relative angles, filters small movements and skips stale samples. Only the resulting aim direction travels over the network.
 
 ## Source map
 
@@ -85,6 +87,7 @@ blood build --emit cdylib --target wasm32 arena.step -o ../assets/arena.wasm
 
 - `npm test` runs the compiled simulation directly. It checks all three maps, 15 starting loadouts, 12 interiors, combat, pickups, navigation and win and loss conditions.
 - `npm run test:browser` opens the standalone file in Chrome using Playwright. It checks for network requests and browser errors, then exercises settings, deployment, aiming, shooting, pausing, map changes and emulated touch controls.
+- `npm run test:gyro` uses synthetic phone motion to check permissions, saved settings, sensitivity, rotation, pausing and disabling input. `MOBILE=1 npm run test:multiplayer` checks assisted aiming in a real room. Add `TDM=1` for the eight-player version.
 - `npm run test:touch` checks editing, persistence across reloads, cancellation, orientation changes, multitouch sprinting and shooting in mobile Chrome emulation. Set `GAME_URL` to test a published build.
 - `npm run test:multiplayer` serves the built HTML on loopback and uses separate Chrome contexts and real PeerJS signaling. It tests joining, shooting, scoring, leaving, switching to co-op, teammate movement and host shutdown. Set `FULL_ROOM=1` to check four players and rejection of a fifth. Set `TDM=1` to check eight independent players, overflow, scoring and microphone controls. Chrome supplies synthetic audio for this test. Set `GAME_URL=https://saeed-kasmani.github.io/dead-signal/` to check the published site.
 - To distribute a playable build, copy only `index.html`. The build includes all referenced assets and third-party notices. For source distribution, keep the lockfile, assets, licenses and compiled module together.

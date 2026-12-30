@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.6.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 1.7.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -31,7 +31,7 @@ For solo play, choose **Map & weapons** and press **Deploy**. No sign-in is requ
 
 Open **Controls → Edit layout** to drag and resize buttons. **Flip sides** mirrors the main controls. Save a separate layout for each orientation on your device.
 
-By default, push the right stick forward to sprint and drag on the left to aim. Aim assist and automatic fire are on for solo and co-op. You can turn them off under **Controls**. Versus and Team Deathmatch always use manual aim and fire. See the [phone guide](docs/PLAYING.md#phone-controls).
+By default, push the right stick forward to sprint and drag on the left to aim. In **Settings**, turn on **Gyroscope aim** and allow motion access to fine-tune aim by tilting your phone. Adjust **Gyro sensitivity** and **Assist strength** separately. Phone aim assist works in every mode. Auto-fire is limited to solo and co-op. See the [phone guide](docs/PLAYING.md#phone-controls).
 
 ## Play offline
 
@@ -50,7 +50,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 - **Three maps** span a rainy industrial yard, sandstone ruins at dusk and a snowbound radar base.
 - **Twelve enterable buildings** offer multiple exits and indoor cover. Soldiers move between firing positions, duck behind equipment and follow you inside.
 - **Five weapons** range from a pistol and submachine gun to a pump shotgun and a scoped marksman rifle.
-- **Animated soldiers** have fitted faces and articulated movement, with foot planting, recoil, landing and reload animations. Blood effects can be switched off in Settings.
+- **Animated soldiers** have fitted faces and articulated movement, with foot planting, recoil, landing and reload animations. Soldier kills produce a brief blood splash, droplets and ground marks. Turn off **Blood effects** in Settings to hide them.
 - **Three difficulty settings**, mouse and keyboard input, touch controls and local high scores let you tailor a run.
 
 ![Fighting from cover inside the Transit building](interior.jpg)
@@ -74,6 +74,7 @@ npm run build
 npm test
 npm run test:browser
 npm run test:touch
+npm run test:gyro
 ```
 
 The browser tests require Google Chrome. Run `npm run test:multiplayer` separately with an internet connection to exercise a real room. Run `TDM=1 npm run test:multiplayer` to exercise eight players and synthetic microphone streams. After editing Blood source, use `npm run compile` in place of `npm run build`. See the [toolchain instructions](docs/DEVELOPMENT.md#build-and-test) for details.

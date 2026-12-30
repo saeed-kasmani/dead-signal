@@ -7,14 +7,16 @@ priv fn touch_sight(mut s: [f64]) {
     s[GUIDE_X] = 0.0
     s[GUIDE_Y] = 0.0
     s[GUIDE_Z] = 0.0
-    if s[HP] <= 0.0 || s[ONLINE] == 1.0 || s[ONLINE] == 3.0 { return }
+    if s[HP] <= 0.0 { return }
     ray(mut s,s[AIM_X],s[AIM_Y],s[AIM_Z],0.0,false)
     if s[ON_TARGET] != 0.0 { return }
     // Only suggest visible targets within five degrees of the reticle.
     let best = 0.9962
-    for i in 0..SLOTS {
-        let a = ENEMIES+i*STRIDE
-        if s[a+3] <= 0.0 { continue }
+    let versus = s[ONLINE] == 1.0 || s[ONLINE] == 3.0
+    let count = if versus { MAX_PLAYERS } else { SLOTS }
+    for i in 0..count {
+        let a = (if versus { AVATARS } else { ENEMIES })+i*STRIDE
+        if !targetable(s,i,a,versus) { continue }
         let x = s[a]-s[PX]
         let z = s[a+2]-s[PZ]
         let soldier = s[a+4] == SOLDIER
