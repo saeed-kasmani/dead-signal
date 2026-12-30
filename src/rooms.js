@@ -1,7 +1,8 @@
+import { episodes, series, describe, setupEpisode } from './missions.js'
 import { voiceChat } from './voice.js'
 import { scoreboard, teamNames } from './scoreboard.js'
 import { Peer } from 'peerjs'
-import { guns, maps } from './catalog.js'
+import { guns, maps, locations } from './catalog.js'
 import { prediction, snapshot, view, applyFrame, slot, controls, feed } from './network.js'
 const K = STATE_OFFSETS
 const $ = (id) => document.getElementById(id)
@@ -13,11 +14,11 @@ const clean = (name) =>
         .slice(0, 16)
     : ''
 const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < count
-const prefix = 'dead-signal-15-'
+const prefix = 'dead-signal-19-'
 const code = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 
-export function rooms(s, cfg, save, ready, begin, home) {
+export function rooms(s, cfg, save, ready, story, begin, home) {
   const panel = $('rooms')
   const links = new Set()
   const motion = prediction(s)
@@ -77,7 +78,24 @@ export function rooms(s, cfg, save, ready, begin, home) {
     gunsById = [],
     mode,
     map,
-    level
+    level,
+    episodeId = -1,
+    playingEpisode = null
+  function episodeOptions(preferred) {
+    $('roomEpisode').replaceChildren()
+    series.forEach((group, index) => {
+      const list = document.createElement('optgroup')
+      list.label = group.name + ' · ' + locations[index].name
+      episodes.forEach((ep, id) => {
+        if (ep.map !== index) return
+        const option = new Option('0' + (ep.index + 1) + ' · ' + ep.name, id)
+        option.disabled = !story.available(id)
+        list.append(option)
+      })
+      $('roomEpisode').append(list)
+    })
+    $('roomEpisode').value = episodes[preferred] && story.available(preferred) ? preferred : 0
+  }
   const status = (msg) => ($('roomStatus').textContent = msg)
   const send = (c, data) => {
     if (c?.open)
@@ -88,20 +106,28 @@ export function rooms(s, cfg, save, ready, begin, home) {
   }
   const players = () => names.filter(Boolean).length
   const description = () =>
-    mode === 3
-      ? 'Team deathmatch · 2–8 players · First team to ' + K.TEAM_GOAL + ' kills wins.'
-      : mode === 1
-        ? 'Free for all · 2–4 players · First to ' + K.GOAL + ' kills wins.'
-        : 'Co-op · 2–4 players · Survive five waves together. Friendly fire is off.'
+    episodeId >= 0
+      ? 'Campaign · 2–4 players · ' +
+        locations[map].name +
+        ' / ' +
+        episodes[episodeId].name +
+        ' · ' +
+        episodes[episodeId].goals.map((g) => describe(g)).join(' → ')
+      : mode === 3
+        ? 'Team deathmatch · 2–8 players · First team to ' + K.TEAM_GOAL + ' kills wins.'
+        : mode === 1
+          ? 'Free for all · 2–4 players · First to ' + K.GOAL + ' kills wins.'
+          : 'Co-op · 2–4 players · Survive five waves together. Friendly fire is off.'
   for (const [id, items] of [
     ['arena', maps],
     ['roomGun', guns],
   ])
     items.forEach(({ name }, i) => $(id).add(new Option(name, i)))
   function rules() {
-    const next = +$('rules').value
+    const choice = +$('rules').value
+    const next = choice === 4 ? 2 : choice
     if (connected && next !== 3 && names.slice(4).some(Boolean)) {
-      $('rules').value = mode
+      $('rules').value = episodeId >= 0 ? 4 : mode
       status('Slots 5–8 must be empty to switch to a four-player mode.')
       return
     }
@@ -111,13 +137,17 @@ export function rooms(s, cfg, save, ready, begin, home) {
       board.reset()
     }
     mode = next
-    map = +$('arena').value
+    episodeId = choice === 4 ? +$('roomEpisode').value : -1
+    $('roomMap').hidden = episodeId >= 0
+    $('missionPicker').hidden = episodeId < 0
+    map = episodeId >= 0 ? episodes[episodeId].map : +$('arena').value
     level = cfg.level
     $('objective').textContent = description()
     if (connected) sync()
   }
-  $('arena').onchange = $('rules').onchange = rules
-  function setup(msg = '') {
+  $('roomEpisode').onchange = $('arena').onchange = $('rules').onchange = rules
+  function setup(msg = '', preferred = episodeId) {
+    episodeOptions(preferred)
     $('roomTitle').textContent = invite ? 'ROOM INVITE' : 'MULTIPLAYER'
     $('setup').hidden = false
     $('hostRules').hidden = !!invite
@@ -145,7 +175,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
     $('startMatch').disabled = players() < 2
     $('backRoom').textContent = me ? 'Leave room' : 'Close room'
     $('objective').textContent =
-      (me
+      (me && episodeId < 0
         ? maps[map].name +
           ' / ' +
           (mode === 3 ? teamNames[teams[me]] : mode === 1 ? 'Versus' : 'Co-op') +
@@ -185,7 +215,8 @@ export function rooms(s, cfg, save, ready, begin, home) {
   function sync(msg = '') {
     if (!active) assignTeams()
     for (const l of links)
-      if (l.id > 0) send(l.c, { type: 'room', id: l.id, names, gunsById, teams, mode, map, level, msg })
+      if (l.id > 0)
+        send(l.c, { type: 'room', id: l.id, names, gunsById, teams, mode, map, level, episodeId, msg })
     if (!active) lobby(msg)
     routeVoice()
   }
@@ -264,6 +295,8 @@ export function rooms(s, cfg, save, ready, begin, home) {
     s[K.ONLINE] = mode
     s[K.MAP_ID] = map
     s[K.LEVEL] = level
+    playingEpisode = episodes[episodeId] ?? null
+    if (playingEpisode) setupEpisode(s, K, playingEpisode)
     for (const l of links) {
       l.input = null
       l.taps = {}
@@ -281,7 +314,7 @@ export function rooms(s, cfg, save, ready, begin, home) {
         s[p + K.AIM_X] = Math.sin(yaw)
         s[p + K.AIM_Z] = -Math.cos(yaw)
       }
-    begin(me)
+    begin(me, playingEpisode)
   }
   $('startMatch').onclick = () => {
     if (me || !connected || players() < 2 || active) return
@@ -353,7 +386,9 @@ export function rooms(s, cfg, save, ready, begin, home) {
         m.teams.length !== K.MAX_PLAYERS ||
         !m.teams.every((n) => valid(n, 2)) ||
         (m.mode !== 3 && Array.isArray(m.names) && m.names.slice(4).some(Boolean)) ||
-        !valid(m.map, maps.length) ||
+        !(m.episodeId === -1
+          ? valid(m.map, maps.length)
+          : m.mode === 2 && valid(m.episodeId, episodes.length) && episodes[m.episodeId].map === m.map) ||
         ![-1, 0, 1].includes(m.level) ||
         !Array.isArray(m.names) ||
         m.names.length !== K.MAX_PLAYERS ||
@@ -370,11 +405,16 @@ export function rooms(s, cfg, save, ready, begin, home) {
       }
       teams = m.teams
       mode = m.mode
+      episodeId = m.episodeId
       map = m.map
       level = m.level
       gunsById = m.gunsById
       if (!active) lobby(typeof m.msg === 'string' ? m.msg : '')
-    } else if (m.type === 'start' && connected) launch()
+    } else if (m.type === 'start' && connected) {
+      if (active && playingEpisode && pending && applyFrame(s, me, pending) && s[K.END] === 1)
+        story.complete(playingEpisode)
+      launch()
+    }
   }
   function attach(c) {
     const l = { c, id: me ? 0 : undefined, last: performance.now(), taps: {} }
@@ -517,6 +557,11 @@ export function rooms(s, cfg, save, ready, begin, home) {
     return true
   }
   return {
+    hostEpisode(id) {
+      if (!story.available(id)) return
+      $('rules').value = '4'
+      setup('', id)
+    },
     tick,
     showBoard,
     voice,
@@ -532,6 +577,20 @@ export function rooms(s, cfg, save, ready, begin, home) {
       return me !== 0
     },
     result() {
+      if (playingEpisode) {
+        const won = s[K.END] === 1
+        const credit = won ? story.complete(playingEpisode) : 'Retry with your squad.'
+        const summary = playingEpisode.name + (won ? ' cleared. ' : ' · Squad down. ') + credit
+        finish(summary)
+        if (!me) {
+          const next = episodeId + 1
+          if (won && episodes[next]?.map === playingEpisode.map) episodeId = next
+          episodeOptions(episodeId)
+          map = episodes[episodeId].map
+          sync(summary)
+        }
+        return
+      }
       const winner = names[s[K.WINNER]]
       finish(
         mode === 3

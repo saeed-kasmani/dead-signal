@@ -47,3 +47,24 @@ export const guns = [
     kick: 1.32,
   },
 ]
+
+// Additional campaign locations use their own yard, skyline and lighting.
+export const locations = [
+  ...maps,
+  { name: 'Helix Port', sector: '19', theme: 0, rooms: ['Customs', 'Freight', 'Dispatch', 'Dockmaster'] },
+  {
+    name: 'Ember Works',
+    sector: '24',
+    theme: 1,
+    rooms: ['Blast Control', 'Smelter', 'Cooling', 'Refinery'],
+  },
+  { name: 'Canopy Lab', sector: '31', theme: 0, rooms: ['Research', 'Nursery', 'Quarantine', 'Intake'] },
+  {
+    name: 'Meridian Line',
+    sector: '46',
+    theme: 0,
+    rooms: ['Concourse', 'Ticket Hall', 'Terminal', 'Operations'],
+  },
+  { name: 'Summit Ridge', sector: '52', theme: 2, rooms: ['Tracking', 'Radar', 'Uplink', 'Observatory'] },
+  { name: 'Red Mesa', sector: '68', theme: 1, rooms: ['Vault', 'Archive', 'Gatehouse', 'Sanctum'] },
+]

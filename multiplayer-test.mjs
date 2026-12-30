@@ -1,3 +1,4 @@
+import { layout as K } from './layout.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -62,6 +63,17 @@ async function open(url) {
       return draw.call(this, text, ...args)
     }
   })
+  if (process.env.CAMPAIGN)
+    await page.addInitScript((K) => {
+      window.K = K
+      window.Float64Array = new Proxy(Float64Array, {
+        construct(target, args) {
+          const buffer = new target(...args)
+          if (args[2] === K.STATE_SIZE) window.state = buffer
+          return buffer
+        },
+      })
+    }, K)
   await page.goto(url)
   return page
 }
@@ -241,8 +253,85 @@ async function deathmatch() {
   assert.deepEqual(errors, [])
   console.log('Microphones released after closing the room')
 }
+async function cooperativeCampaign() {
+  const host = await open(url)
+  await host.click('#campaign')
+  await host.click('[data-series="3"]')
+  await host.click('#hostEpisode')
+  assert.equal(await host.inputValue('#rules'), '4')
+  assert.equal(await host.inputValue('#roomEpisode'), '9')
+  await host.click('#connect')
+  await host.waitForSelector('#invite')
+  const guest = await open(await host.inputValue('#invite'))
+  await guest.click('#connect')
+  await host.waitForSelector('#startMatch:enabled')
+  await guest.waitForFunction(() =>
+    document.querySelector('#objective').textContent.includes('Customs Check'),
+  )
+  await shot(host, 'campaign-host')
+  await host.click('#startMatch')
+  const squad = [host, guest]
+  await Promise.all(squad.map((p) => saw(p, 'EP 01  /  CUSTOMS CHECK')))
+  await shot(guest, 'campaign-guest')
+  const step = async (index) =>
+    Promise.all(squad.map((p) => p.waitForFunction((index) => state[K.TASK_INDEX] === index, index)))
+  // Move individual characters to the objectives on the authoritative host.
+  // Use real timers and snapshots and let the simulation decide victory.
+  const move = (player, target) =>
+    host.evaluate(
+      ({ player, target }) => {
+        const p = K.PLAYERS + player * K.PLAYER_SIZE
+        state[p] = state[target]
+        state[p + 1] = state[target + 1]
+        state[p + K.SHIELD] = 20
+      },
+      { player, target },
+    )
+  await move(1, K.SUPPLY)
+  await guest.waitForFunction(() => state[K.TASK_VALUE] > 0.3)
+  await step(1)
+  await move(0, K.ROOMS)
+  await step(2)
+  await move(0, K.EXIT_X)
+  await host.waitForTimeout(400)
+  assert.equal(await host.evaluate(() => state[K.END]), 0)
+  await move(1, K.EXIT_X)
+  for (const p of squad) {
+    await p.waitForSelector('#rooms[open]')
+    await p.waitForFunction(() =>
+      JSON.parse(localStorage.getItem('dead-signal.campaign.v1') || '[]').includes(9),
+    )
+    assert.match(await p.innerText('#objective'), /Blind Channel/)
+  }
+  assert.equal(await host.inputValue('#roomEpisode'), '10')
+  await host.click('#startMatch')
+  await Promise.all(squad.map((p) => saw(p, 'EP 02  /  BLIND CHANNEL')))
+  await host.evaluate(() => {
+    for (let i = 0; i < 2; i++) state[K.PLAYERS + i * K.PLAYER_SIZE + K.HP] = 0
+  })
+  for (const p of squad) {
+    await p.waitForSelector('#rooms[open]')
+    assert.deepEqual(
+      await p.evaluate(() => JSON.parse(localStorage.getItem('dead-signal.campaign.v1'))),
+      [9],
+    )
+  }
+  await host.click('#backRoom')
+  for (const p of squad) {
+    await p.goto(url)
+    await p.reload()
+    await p.click('#campaign')
+    await p.click('[data-series="3"]')
+    assert.equal(await p.getAttribute('[data-episode="10"]', 'aria-pressed'), 'true')
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'Shared objectives, guest interaction, team extraction, saved credit, next mission and defeat passed.',
+  )
+}
 try {
-  if (process.env.TDM) await deathmatch()
+  if (process.env.CAMPAIGN) await cooperativeCampaign()
+  else if (process.env.TDM) await deathmatch()
   else await classic()
 } catch (e) {
   for (const p of pages.slice(0, 3)) {

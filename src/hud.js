@@ -40,7 +40,7 @@ export function hud(canvas, s) {
               (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
       )
   }
-  function draw(dt, camera, yaw, touch, names, free, episode) {
+  function draw(dt, camera, yaw, touch, names, free, episode, route) {
     c.clearRect(0, 0, W, H)
     const red = '#ff4142',
       white = '#f4f5f0',
@@ -209,17 +209,29 @@ export function hud(canvas, s) {
         'center',
         'Plex',
       )
-      text(title, mid, 67, Math.min(24, width / 11), white, 'center')
+      text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
       const fraction = goal ? s[K.TASK_VALUE] / goal[1] : 0
       rect(mid - width / 2, 81, width, 3, '#fff4')
       rect(mid - width / 2, 81, (width * (index + fraction)) / episode.goals.length, 3, tint)
-      if (goal?.[2]) {
-        const room = K.ROOMS + (goal[2] - 1) * 4
-        const dx = s[room] - s[K.PX],
-          dz = s[room + 1] - s[K.PZ]
-        const distance = Math.hypot(dx, dz)
+      if (goal && route) {
+        const { distance, path } = route
+        const dx = route.x - s[K.PX],
+          dz = route.z - s[K.PZ]
+        c.save()
+        c.beginPath()
+        c.arc(rx, ry, 58, 0, Math.PI * 2)
+        c.clip()
+        c.translate(rx, ry)
+        c.rotate(-yaw)
+        c.beginPath()
+        c.moveTo(0, 0)
+        for (const [u, v] of path) c.lineTo((u - s[K.PX]) * 2.45, (v - s[K.PZ]) * 2.45)
+        c.strokeStyle = tint
+        c.lineWidth = 2.8
+        c.stroke()
+        c.restore()
         const angle = Math.atan2(dx, -dz) - yaw
-        const l = Math.min(54, distance * 2.45)
+        const l = Math.min(54, Math.hypot(dx, dz) * 2.45)
         const diamond = (u, v, r) => {
           c.save()
           c.translate(u, v)
@@ -230,11 +242,11 @@ export function hud(canvas, s) {
           c.restore()
         }
         diamond(rx + l * Math.sin(angle), ry - l * Math.cos(angle), 6)
-        if (distance > 3) {
-          const target = new Vector3(s[room], 2.45, s[room + 1]).project(camera)
+        if (distance > (goal[0] === 'EXTRACT' ? 1.6 : 3) || goal[0] === 'COMMAND') {
+          const target = new Vector3(route.x, 1.0, route.z).project(camera)
           const side = Math.sign(Math.sin(angle)) || 1
-          const off = target.z > 1 || Math.abs(target.x) > 0.82
-          const u = off ? x + side * x * 0.77 : x + x * target.x
+          const off = target.z > 1 || target.z < -1 || Math.abs(target.x) > (touch?.buttons ? 0.56 : 0.82)
+          const u = off ? x + side * x * 0.56 : x + x * target.x
           const v = off ? h * 0.38 : Math.max(115, Math.min(h * 0.64, y - y * target.y))
           diamond(u, v, 9)
           rect(u - 37, v + 16, 74, 23, dark)
@@ -246,7 +258,15 @@ export function hud(canvas, s) {
             tint,
             'center',
           )
-        } else text('IN ZONE', mid, 106, 18, tint, 'center')
+        } else
+          text(
+            goal[0] === 'EXTRACT' && s[K.ONLINE] ? 'WAIT FOR SQUAD' : 'IN ZONE',
+            mid,
+            106,
+            18,
+            tint,
+            'center',
+          )
       }
     } else if (tdm) {
       text('ATLAS  ' + s[K.TEAM_SCORE], x - 94, 54, 18, '#61e3ee')
@@ -270,7 +290,14 @@ export function hud(canvas, s) {
         if (!s[p + K.ACTIVE]) continue
         const self = i === s[K.SELF],
           color = self ? gold : versus ? white : '#5eefe7'
-        if (!tdm || self) {
+        // On phones the top right is reserved for pause, scores and voice.
+        if (episode && touch) {
+          if (!self) {
+            rect(37, 156 + (i - (i > s[K.SELF] ? 1 : 0)) * 21, 122, 20, dark)
+            text((names[i] || 'Ally').slice(0, 10), 40, 171 + (i - (i > s[K.SELF] ? 1 : 0)) * 21, 14, color)
+            text(s[p + K.HP], 155, 171 + (i - (i > s[K.SELF] ? 1 : 0)) * 21, 14, color, 'right')
+          }
+        } else if (!tdm || self) {
           rect(w - 222, top, 196, 26, dark)
           text((self ? 'YOU' : names[i] || 'Player').toUpperCase(), w - 211, top + 18, 16, color)
           text(

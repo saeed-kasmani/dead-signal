@@ -1682,3 +1682,154 @@ body > #scoreboard {
     max-width: 84vw;
   }
 }
+#seriesList {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #ae3a41 #19232b;
+  scrollbar-width: thin;
+  padding-bottom: 6px;
+}
+#seriesList button {
+  flex: 0 0 29%;
+  scroll-snap-align: start;
+  font-size: clamp(18px, 2.8vw, 26px);
+}
+#seriesList button[aria-pressed='true'] {
+  border-bottom: 3px solid var(--red);
+}
+#briefing .missionBar > button {
+  padding: 0 0.75em;
+  justify-content: center;
+}
+#briefing #hostEpisode {
+  margin-left: auto;
+  color: #8ceada;
+  border-color: #80e7d687;
+}
+#briefing #hostEpisode:disabled {
+  display: none;
+}
+#briefing .primary {
+  min-width: 31%;
+}
+#rooms #roomEpisode {
+  width: 67%;
+}
+#rooms #objective {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #seriesList button {
+    flex-basis: 44%;
+    font-size: 18px;
+  }
+  #briefing .missionBar > button {
+    font-size: 14px;
+    padding: 0 0.55em;
+    letter-spacing: 0.025em;
+    gap: 0.3em;
+  }
+  #briefing .missionBar {
+    gap: 4px;
+  }
+  #briefing .primary {
+    min-width: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #episodeList button {
+    height: clamp(30px, 8.6vh, 39px);
+  }
+  #seriesList button {
+    height: 53px;
+    font-size: 18px;
+  }
+  #missionGrid {
+    margin-bottom: 7px;
+  }
+  #briefing .missionBar:last-child {
+    position: sticky;
+    bottom: 0;
+    background: #0d1419;
+  }
+}
+#briefing #prevSeries,
+#briefing #nextSeries {
+  height: 34px;
+  width: 34px;
+  font: 24px var(--mono);
+  padding: 0;
+}
+#campaignTotal {
+  margin-left: auto;
+}
+@media (max-width: 440px) {
+  #briefing h2 {
+    font-size: 24px;
+  }
+  #briefing #prevSeries,
+  #briefing #nextSeries {
+    height: 30px;
+    width: 30px;
+  }
+  #campaignTotal {
+    max-width: 62px;
+    text-align: center;
+  }
+}
+
+#rotatePhone {
+  display: none;
+}
+#menu:not(.played) #deploy {
+  background: #10151994;
+  border: 1px solid #d0d7dd42;
+  clip-path: none;
+  font-size: max(16px, 1.28em);
+  height: max(42px, 2.8em);
+}
+#menu:not(.played) #deploy .next {
+  display: none;
+}
+#menu:not(.played) #deploy:hover {
+  background: #31373bef;
+}
+@media (max-height: 660px) {
+  #menu:not(.played) #deploy {
+    height: clamp(36px, 7vh, 44px);
+    font-size: 16px;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #menu[hidden] ~ #rotatePhone {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: linear-gradient(140deg, #17232af7, #070c11fe);
+    padding: 6vw;
+  }
+  #rotatePhone svg {
+    height: 70px;
+    width: 80px;
+    stroke: var(--red);
+    stroke-width: 3px;
+  }
+  #rotatePhone h2 {
+    font-size: 10vw;
+  }
+  #rotatePhone p {
+    max-width: 290px;
+    margin: 0 0 12px;
+  }
+  #rotatePhone button {
+    width: 215px;
+    justify-content: center;
+  }
+}

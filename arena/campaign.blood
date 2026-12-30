@@ -1,23 +1,81 @@
 namespace arena;
 
-// Evaluate objectives once per simulation tick. The current task alone can
-// earn progress. Time in a marked zone is banked when the player steps out.
-priv fn mission(mut s: [f64], kills: f64, left: f64) {
+// A finite security detail holds the four facilities and supply checkpoints.
+// There is no replacement force when a guard goes down.
+priv fn guard_sites(mut s: [f64]) {
+    let drone = if s[TASKS] == COMMAND { 1u64 } else { 0u64 }
+    if drone > 0 {
+        let a = ENEMIES
+        s[a] = 0.0
+        s[a+1] = 6.0
+        s[a+2] = -5.0
+        s[a+3] = 400.0
+        s[a+4] = 3.0
+        s[a+5] = 3.0
+        s[a+6] = 1.68
+        s[a+7] = 1.0
+        s[a+8] = 400.0
+    }
+    s[LEFT] = s[GUARDS]+drone.to_f64()
+    for i in 0..s[GUARDS].to_u64() {
+        let a = ENEMIES+(i+drone)*STRIDE
+        let point = (i+s[MAP_ID].to_u64()+s[ROUTE].to_u64())%4
+        let r = ROOMS+point*4
+        let supply = SUPPLY+point*3
+        s[a] = if i<4 { s[r]+s[r+3]*1.9 } else { s[supply] }
+        s[a+2] = if i<4 { s[r+1]+s[r+2]*1.9 } else { s[supply+1] }
+        s[a+1] = 1.53
+        s[a+3] = 72.0
+        s[a+4] = SOLDIER
+        s[a+5] = 0.7
+        s[a+6] = 0.35
+        s[a+8] = 72.0
+    }
+    let gate = ROOMS+4*(s[TASKS+3*(s[TASK_COUNT].to_u64()-1)+2].to_u64()-1)
+    s[EXIT_X] = s[gate]-s[gate+3]*7.0
+    s[EXIT_Z] = s[gate+1]-s[gate+2]*7.0
+}
+
+// A single shared clock counts time in a zone, even with several players
+// present. Extraction requires all connected players alive at the gate.
+priv fn mission(mut s: [f64]) {
     let task = TASKS+3*s[TASK_INDEX].to_u64()
     let kind = s[task]
-    if kind == REACH || kind == HOLD {
-        let room = ROOMS+4*(s[task+2].to_u64()-1)
-        if sq(s[PX]-s[room])+sq(s[PZ]-s[room+1]) <= 9.0 {
-            s[TASK_VALUE] += if kind == REACH { 1.0 } else { DT }
+    let extraction = kind == EXTRACT
+    let x = s[EXIT_X]
+    let z = s[EXIT_Z]
+    if !extraction && kind != COMMAND {
+        let number = s[task+2].to_u64()-1
+        let point = if kind == SCAN { SUPPLY+3*number } else { ROOMS+4*number }
+        x = s[point]
+        z = s[point+1]
+    }
+    let radius = if extraction { 1.6 } else { 3.0 }
+    let coop = s[ONLINE] == 2.0
+    let count = if coop { MAX_PLAYERS } else { 1u64 }
+    let alive = false
+    let present = false
+    let together = true
+    for i in 0..count {
+        let p = if coop { player(i) } else { 0u64 }
+        if coop && s[p+ACTIVE] == 0.0 { continue }
+        if s[p+HP] > 0.0 {
+            alive = true
+            if sq(s[p+PX]-x)+sq(s[p+PZ]-z) <= sq(radius) {
+                present = true
+                continue
+            }
         }
-    } else if kind == SURVIVE {
-        s[TASK_VALUE] += DT
-    } else if kind == ELIMINATE {
-        s[TASK_VALUE] += s[KILLS]-kills
-    } else if kind == CLEAR && left > 0.0 && s[LEFT] == 0.0 {
-        s[TASK_VALUE] += 1.0
-    } else if kind == COMMAND && s[ENEMIES+4] == 3.0 && s[ENEMIES+3] <= 0.0 {
-        s[TASK_VALUE] = 1.0
+        together = false
+    }
+    if !alive {
+        s[END] = -1.0
+        return
+    }
+    if kind == COMMAND {
+        if s[ENEMIES+3] <= 0.0 { s[TASK_VALUE] = 1.0 }
+    } else if present && (!extraction || together) {
+        s[TASK_VALUE] += if kind == REACH || extraction { 1.0 } else { DT }
     }
     if s[TASK_VALUE]+0.000001 >= s[task+1] {
         s[TASK_INDEX] += 1.0

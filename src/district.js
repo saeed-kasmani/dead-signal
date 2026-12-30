@@ -1,3 +1,4 @@
+import { locations } from './catalog.js'
 import * as T from 'three'
 import { wall, floor, paint } from './surfaces.js'
 import block from '../assets/rock.webp'
@@ -51,7 +52,8 @@ function tiled(base, color, rx, ry) {
 
 export function district(scene, s, api) {
   const { group, box, mesh, flat, glow, decal, batch, label, texture, cyl } = api
-  const id = s[K.MAP_ID],
+  const location = locations[s[K.MAP_ID]]
+  const id = location.theme ?? s[K.MAP_ID],
     desert = id === 1,
     ice = id === 2
   const site = group(scene)
@@ -119,11 +121,13 @@ export function district(scene, s, api) {
       c.fillRect(18, 220, 446, 9)
     }),
   })
-  const names = [
-    ['CONTROL', 'WORKSHOP', 'TRANSIT', 'POWER'],
-    ['ARCHIVE', 'CISTERN', 'DEPOT', 'BAZAAR'],
-    ['WEATHER', 'GARAGE', 'RESEARCH', 'UPLINK'],
-  ][id]
+  const names =
+    location.rooms?.map((name) => name.toUpperCase()) ??
+    [
+      ['CONTROL', 'WORKSHOP', 'TRANSIT', 'POWER'],
+      ['ARCHIVE', 'CISTERN', 'DEPOT', 'BAZAAR'],
+      ['WEATHER', 'GARAGE', 'RESEARCH', 'UPLINK'],
+    ][id]
   const rooms = []
   const roofLight = new T.SpotLight(0xfff4db, 0, 12, 1.27, 0.62, 1.55)
   roofLight.castShadow = true
@@ -157,7 +161,7 @@ export function district(scene, s, api) {
     rooms.push(o)
     const number = label('0' + (i + 1), null, '#ece2c5', 225)
     const title = label(names[i], '#1b292b', '#efe6d0', 133)
-    const sign = (i + id) % 2 === 0 ? 1 : -1
+    const sign = (i + s[K.MAP_ID]) % 2 === 0 ? 1 : -1
     const warm = desert || i % 2 === 1
     const hue = warm ? 0xffbe75 : 0xc7e8ff
     // Door jambs, upper slabs and interior objects read from the simulation.

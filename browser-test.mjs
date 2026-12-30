@@ -130,13 +130,8 @@ try {
   await mobile.waitForFunction(() => window.controlsTest.fired && window.controlsTest.playerZ < 11.8)
   await touch('touchEnd', [])
   await mobile.setViewportSize({ width: 390, height: 844 })
-  await mobile.waitForFunction(
-    () =>
-      window.controlsTest.MOVE < 340 &&
-      window.controlsTest.MOVE > 280 &&
-      window.controlsTest.FIRE < 140 &&
-      window.controlsTest.FIRE2 < 360,
-  )
+  await mobile.waitForSelector('#rotatePhone', { state: 'visible' })
+  assert.match(await mobile.innerText('#rotatePhone'), /TURN YOUR PHONE/)
   await mobile.setViewportSize({ width: 844, height: 390 })
   await mobile.waitForFunction(() => window.controlsTest.MOVE > 700)
   await mobile.touchscreen.tap(804, 84)

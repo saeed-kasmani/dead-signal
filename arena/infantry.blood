@@ -168,6 +168,11 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
     s[a+5] = tick(s[a+5])
     s[a+9] = tick(s[a+9])
     s[t+TRACER] = tick(s[t+TRACER])
+    // Guards stay at their posts until a nearby player is visible or a
+    // shot hits them. Distant posts do not swarm the squad on deployment.
+    if s[TASK_COUNT] > 0.0 && s[t+PHASE] == 0.0 && s[a+3] == s[a+8] {
+        if dist(s[PX],s[PZ],s[a],s[a+2]) > 15.0 || !sight(s,s[a],s[a+1],s[a+2]) { return }
+    }
     let mode = s[t+PHASE]
     let flanked = dist(s[PX],s[PZ],s[t+SOURCE_X],s[t+SOURCE_Z]) > 4.0
     if mode == 4.0 && s[a+9] > 0.06 {

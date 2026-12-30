@@ -33,9 +33,9 @@ function finish(map, normalMap, n, color) {
     roughness: 0.91,
   })
 }
-const winter = finish(snow, snowN, 9, 0xeeeef4),
+export const winter = finish(snow, snowN, 9, 0xeeeef4),
   dust = finish(sand, sandN, 9, 0xffe7be)
-const stonework = [0xe9bf8f, 0xffddb0, 0xffce9f, 0xc4a077].map((c) => finish(stone, stoneN, 1, c))
+export const stonework = [0xe9bf8f, 0xffddb0, 0xffce9f, 0xc4a077].map((c) => finish(stone, stoneN, 1, c))
 const PI = Math.PI
 export function buildMap(scene, s, sun, hemi, api) {
   const { group, box, mesh, cyl, rod, flat, vec, glow, decal, batch, label, texture } = api

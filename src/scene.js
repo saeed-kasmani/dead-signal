@@ -1,3 +1,6 @@
+import { trail } from './trail.js'
+import { landscape } from './landscape.js'
+import { locations } from './catalog.js'
 import { impacts } from './impacts.js'
 import { district, shelter } from './district.js'
 import { buildMap, climate } from './maps.js'
@@ -483,9 +486,11 @@ export function createScene(canvas, s) {
     ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   decal(frame, flat(0xffffff, { map: vignette, transparent: true, depthTest: false }), 0, 0, -0.1, 2, 2)
   const map = s[K.MAP_ID]
+  const theme = locations[map].theme ?? map
+  const route = s[K.ROUTE]
   if (!map) arena(scene, s)
   else
-    buildMap(scene, s, sun, hemi, {
+    (map >= 3 ? landscape : buildMap)(scene, s, sun, hemi, {
       group,
       box,
       mesh,
@@ -569,7 +574,11 @@ export function createScene(canvas, s) {
   }
   const overlay = new T.Scene(),
     lens = new T.PerspectiveCamera(62, 1, 0.018, 8)
-  const weather = map ? climate(scene, overlay, map) : atmosphere(scene, overlay)
+  const weather = theme ? climate(scene, overlay, theme) : atmosphere(scene, overlay)
+  if (map >= 3) {
+    scene.backgroundIntensity = [0.84, 0.28, 0.93, 0.09, 0.59, 1.25][map - 3]
+    scene.backgroundRotation.y = route * 1.57 + 0.8
+  }
   scene.traverse((o) => {
     if (o.isPoints || (o.isLineSegments && o.material.transparent)) shelter(o, s)
   })
@@ -658,7 +667,10 @@ export function createScene(canvas, s) {
     }
     if (s[K.IMPACT] < 84) burst(p, s[K.RESULT] === 3)
   }
+  let guide, routeInfo
   function draw(dt, yaw, pitch, cfg) {
+    if (s[K.TASK_COUNT]) guide ??= trail(scene, s, { box, group, flat, decal, label, glow })
+    routeInfo = guide?.()
     const time = s[K.ELAPSED]
     camera.position.set(s[K.PX], s[K.EYE], s[K.PZ])
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')
@@ -694,7 +706,7 @@ export function createScene(canvas, s) {
         const ally =
           s[K.ONLINE] === 2 ||
           (s[K.ONLINE] === 3 && s[p + K.TEAM] === s[K.PLAYERS + s[K.SELF] * K.PLAYER_SIZE + K.TEAM])
-        const d = ((ally ? teammates : rivals)[i] ??= soldier(scene, map, glow, ally))
+        const d = ((ally ? teammates : rivals)[i] ??= soldier(scene, theme, glow, ally))
         const a = K.AVATARS + i * K.STRIDE
         const t = K.POSES + i * K.RECORD
         s[t + K.DUCK] = s[p + K.LOWER] / 0.72
@@ -717,7 +729,7 @@ export function createScene(canvas, s) {
         d =
           enemies[i] =
           models[i][s[a + 4]] ??=
-            s[a + 4] === K.SOLDIER ? soldier(scene, map, glow) : drone(scene, s[a + 4])
+            s[a + 4] === K.SOLDIER ? soldier(scene, theme, glow) : drone(scene, s[a + 4])
       }
       if (d.pose) {
         d.pose(s, a, i, dt)
@@ -889,5 +901,16 @@ export function createScene(canvas, s) {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     renderer.dispose()
   }
-  return { resize, draw, fire, map, dispose, hit: blood.hit }
+  return {
+    resize,
+    draw,
+    fire,
+    map,
+    route,
+    get routeInfo() {
+      return routeInfo
+    },
+    dispose,
+    hit: blood.hit,
+  }
 }

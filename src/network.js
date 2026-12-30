@@ -4,6 +4,7 @@ export const slot = (i) => K.PLAYERS + i * K.PLAYER_SIZE
 // and rooms from the map ID. The host alone uses the navigation grid.
 const ranges = [
   [K.WAVE, K.KILLS],
+  [K.TASK_INDEX, K.TASK_VALUE + 1],
   [K.BREAK_TIME, K.INVULN],
   [K.WINNER, K.WINNER + 1],
   [K.TEAM_SCORE, K.TEAM_SCORE + 2],
@@ -48,6 +49,9 @@ export function applyFrame(s, id, buffer) {
   }
   view(s, id)
   return (
+    Number.isInteger(s[K.TASK_INDEX]) &&
+    s[K.TASK_INDEX] >= 0 &&
+    s[K.TASK_INDEX] <= s[K.TASK_COUNT] &&
     Number.isInteger(s[K.GUN]) &&
     s[K.GUN] >= 0 &&
     s[K.GUN] < 5 &&

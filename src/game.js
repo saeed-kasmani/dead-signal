@@ -1,3 +1,4 @@
+import { phoneOrientation } from './landscape-mode.js'
 import { campaign } from './campaign.js'
 import { episodes, series, describe, setupEpisode } from './missions.js'
 import { gyroscope } from './gyro.js'
@@ -6,7 +7,7 @@ import { rooms } from './rooms.js'
 import { slot } from './network.js'
 import { infantryReady } from './infantry.js'
 import { loadout } from './loadout.js'
-import { guns, maps } from './catalog.js'
+import { guns, locations as maps } from './catalog.js'
 import { createScene } from './scene.js'
 import { hud, pad } from './hud.js'
 import { audio } from './sound.js'
@@ -91,6 +92,15 @@ let keys = new Set(),
   drag = false
 const coarse = matchMedia('(pointer:coarse)').matches
 const touch = coarse ? touchLayout() : null
+const orientation = coarse ? phoneOrientation() : null
+const portrait = () => coarse && innerHeight > innerWidth
+function resetInput() {
+  keys.clear()
+  fingers.clear()
+  if (touch) touch.stick = null
+  joyX = joyY = 0
+  trigger = pressed = aim = drag = false
+}
 const fingers = new Map()
 let lastTilt = -Infinity,
   finishDelay = 0
@@ -99,7 +109,7 @@ function aimFriction() {
 }
 const gyro = coarse
   ? gyroscope(cfg, save, (dx, dy) => {
-      if (mode !== 'live' || document.hidden || s[K.HP] <= 0 || s[K.END]) return
+      if (mode !== 'live' || portrait() || document.hidden || s[K.HP] <= 0 || s[K.END]) return
       const gain = aimFriction() * (aim ? ((1 - guns[s[K.GUN]].zoom) * cfg.adsSpeed) / 100 : 1)
       yaw += dx * gain
       pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * gain * (cfg.invert ? -1 : 1)))
@@ -115,6 +125,10 @@ function resize() {
   el.width = innerWidth
   el.height = innerHeight
   touch?.resize()
+  if (mode === 'live' && portrait()) {
+    resetInput()
+    s[K.JUMP] = s[K.LOAD] = s[K.SELECT] = s[K.TRIGGER] = s[K.ADS] = 0
+  }
 }
 resize()
 addEventListener('resize', resize)
@@ -233,10 +247,14 @@ function showPanel(name) {
 }
 loadout(cfg, save)
 let episode = null
-const story = campaign(cfg, (selected) => {
-  episode = selected
-  play()
-})
+const story = campaign(
+  cfg,
+  (selected) => {
+    episode = selected
+    play()
+  },
+  (id) => room.hostEpisode(id),
+)
 $('campaign').onclick = () => story.open()
 $('kit').onclick = () => showPanel('Map & weapons')
 $('done').onclick = () => showPanel('')
@@ -261,11 +279,8 @@ function screen(next) {
   sound.weather(false)
   mode = next
   showPanel('')
-  keys.clear()
-  fingers.clear()
-  if (touch) touch.stick = null
-  joyX = joyY = 0
-  trigger = pressed = aim = drag = false
+  resetInput()
+  if (next === 'home') orientation?.release()
   if (document.pointerLockElement) document.exitPointerLock()
   menu.hidden = false
   const home = mode === 'home',
@@ -279,7 +294,7 @@ function screen(next) {
   $('siteNo').textContent = site.sector
   document.querySelector('#home .eyebrow').textContent = episode
     ? series[episode.map].name.toUpperCase() + ' / EP 0' + (episode.index + 1)
-    : 'SURVIVAL FPS'
+    : 'TACTICAL FPS'
   $('leave').lastChild.textContent =
     pause && room.active ? (room.guest ? 'Leave room' : 'Close room') : 'Main menu'
   document.querySelector('h1').innerHTML = home
@@ -290,7 +305,7 @@ function screen(next) {
         ? 'AREA <b>CLEAR</b>'
         : 'SIGNAL <b>LOST</b>'
   $('brief').textContent = home
-    ? 'Survive 5 waves. Take cover inside the numbered buildings.'
+    ? 'Follow the route, complete your mission and extract.'
     : pause
       ? 'Wave ' + s[K.WAVE] + ' of 5   /   ' + s[K.LEFT] + ' hostiles left'
       : 'Wave ' +
@@ -302,8 +317,8 @@ function screen(next) {
         '% accuracy   /   ' +
         s[K.SCORE] +
         ' pts'
-  $('deploy').querySelector('span').textContent = home ? 'Deploy' : pause ? 'Resume' : 'Play again'
-  if (episode) {
+  $('deploy').querySelector('span').textContent = home ? 'Survival' : pause ? 'Resume' : 'Play again'
+  if (episode && !room.active) {
     const won = mode === 'won'
     const last = episode.index === series[episode.map].episodes.length - 1
     const info = won ? story.complete(episode) : describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE])
@@ -323,7 +338,10 @@ function screen(next) {
   }
   if (pause && room.active) {
     document.querySelector('h1').textContent = 'ONLINE'
-    $('brief').textContent = 'Match in progress. Resume to take control.'
+    $('brief').textContent =
+      episode && episode.goals[s[K.TASK_INDEX]]
+        ? episode.name + ' / ' + describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE])
+        : 'Match in progress. Resume to take control.'
   }
   $('best').textContent = pad(cfg.best, 6)
 }
@@ -333,9 +351,10 @@ const room = rooms(
   cfg,
   save,
   infantryReady,
-  () => {
+  story,
+  (id, mission) => {
     wasm.step(ptr, s.length, 1)
-    episode = null
+    episode = mission
     room.prepare()
     yaw = Math.atan2(s[slot(s[K.SELF]) + K.AIM_X], -s[slot(s[K.SELF]) + K.AIM_Z])
     pitch = 0
@@ -356,7 +375,9 @@ function lock() {
     canvas.requestPointerLock()?.catch(() => {})
   } catch {}
 }
+$('turnMenu').onclick = () => pause()
 function play() {
+  if (coarse && (portrait() || document.fullscreenElement)) orientation.request()
   $('error').hidden = true
   if (mode !== 'paused' && !room.active) {
     s.fill(0)
@@ -370,12 +391,17 @@ function play() {
     layer.wave()
   }
   try {
-    if (scene && scene.map !== s[K.MAP_ID]) {
+    if (scene && (scene.map !== s[K.MAP_ID] || scene.route !== s[K.ROUTE])) {
       scene.dispose()
       scene = null
     }
     scene ??= createScene(canvas, s)
     scene.draw(0.25, yaw, pitch, cfg)
+    if (episode && mode !== 'paused' && scene.routeInfo) {
+      const point = scene.routeInfo
+      yaw = Math.atan2(point.x - s[K.PX], s[K.PZ] - point.z)
+      writeAim()
+    }
   } catch (e) {
     if (mode === 'home') episode = null
     $('error').textContent = 'Could not start 3D rendering. Enable WebGL 2 in your browser. ' + e.message
@@ -430,7 +456,7 @@ addEventListener('keydown', (e) => {
   }
   if (mode !== 'live') {
     if (e.code === 'Enter' && !panel && !e.repeat && document.activeElement === document.body)
-      $('deploy').click()
+      $(mode === 'home' ? 'campaign' : 'deploy').click()
     return
   }
   if (e.altKey || e.metaKey || e.ctrlKey) return
@@ -669,11 +695,15 @@ function embers(t) {
   }
 }
 function simulating() {
-  return mode === 'live' || (mode === 'paused' && room.active)
+  return (mode === 'live' && (!portrait() || room.active)) || (mode === 'paused' && room.active)
 }
 function frame(now) {
   requestAnimationFrame(frame)
   if (!simulating()) {
+    if (mode === 'live') {
+      prev = now
+      return
+    }
     if (now - prev > 40) {
       embers(now)
       prev = now
@@ -689,6 +719,15 @@ function frame(now) {
   }
   if (mode !== 'live') return
   const camera = scene.draw(dt, yaw, pitch, cfg)
-  layer.draw(dt, camera, yaw, touch, room.names, !coarse && !document.pointerLockElement && !drag, episode)
+  layer.draw(
+    dt,
+    camera,
+    yaw,
+    touch,
+    room.names,
+    !coarse && !document.pointerLockElement && !drag,
+    episode,
+    scene.routeInfo,
+  )
 }
 requestAnimationFrame(frame)

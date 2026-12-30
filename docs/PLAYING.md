@@ -2,41 +2,75 @@
 
 [Back to the project](../README.md) · Developed by Saeed Kasmani
 
-Open the downloaded `index.html`, choose **Map & weapons**, then select **Deploy**. Staying alive through all five waves wins the run. For an easier first attempt, select **Recruit** in **Settings** before deploying.
+Open the [live game](https://saeed-kasmani.github.io/dead-signal/) or the standalone HTML file. Choose **Campaign** for missions, **Survival** for five waves, or **Multiplayer** to create a room. For an easier first attempt, select **Recruit** in **Settings**.
 
 ![Map and starting weapon selection](../loadout.jpg)
 
 Your selection is saved locally when storage is available. All five weapons stay available during each run. Pause and select **Main menu** to start a fresh run on another map.
 
-## Solo campaign
+## Campaign
 
-Choose **Campaign** from the main menu. Pick a series, preview the episode goals and tap **Start episode**. Every series starts unlocked. Finish its episodes in order to earn the series completion mark. To change your starting weapon, choose **Map & weapons**, select a weapon, then go back to **Campaign**. Each episode sets its own map and starting wave.
+Use the arrows or swipe through the nine series. You can start any series. Select an episode to see the route, number of guards and current weapon. Go to **Map & weapons** before starting to change your weapon. Each episode sets its own location. Press **Start episode** to play alone.
 
-| Series and map | Episode | Goals in order |
+### Play with friends
+
+1. Select an unlocked episode and choose **Host co-op**, or open **Multiplayer → Campaign co-op** and pick an episode.
+2. Enter a call sign, choose a starting weapon and select **Create room**. Use **Copy link** to invite up to three friends. Guests can join the host’s unlocked episode even if they have not played earlier episodes.
+3. Wait for everyone to join and press **Start match**. Any teammate can complete a task. The squad sees the same countdown. Leaving a zone pauses its timer unless someone else stays inside. More people in the zone do not speed it up.
+4. All connected players must be alive at the extraction gate together. A downed player respawns after five seconds if a teammate survives. If everyone falls, retry the episode in the same room.
+5. Everyone who finishes gets completion credit in their own browser. The lobby selects the next episode in that series when one is available. The host can replay a cleared episode or choose another series.
+
+### Follow the route
+
+Follow the turquoise ground arrows through doors and around cover. The radar line traces the path from your position. The diamond points toward the next part of the route. Find a numbered building or an outdoor node, then stay within three meters of the lit terminal until the countdown ends. A scan uses a supply location and works even after someone picks up the supply. In command missions, destroy the marked command drone before moving on. Guards can be avoided or engaged. Clearing the map alone never ends the mission.
+
+The final marker leads to a lit **EXTRACT** gate outside a numbered building. Step into its ring within 1.6 meters of the gate marker. Progress saves after extraction when local storage is available. Leaving an unfinished mission resets its objectives. A check mark means that episode can be replayed.
+
+| Series and location | Episode | Route |
 | --- | --- | --- |
-| Dead Air · Relay Station | 01 First Contact | Eliminate 2 enemies, then reach Building 03. |
-| | 02 Power Cycle | Hold Building 02 for 8 seconds, then reach Building 01. |
-| | 03 Trace Route | Eliminate 6 enemies, then hold Building 04 for 10 seconds. |
-| Dust Trail · Sunfall Ruins | 01 Dead Drop | Reach Building 03, go to Building 02 and hold it for 6 seconds. |
-| | 02 Ambush | Clear 2 waves, then reach Building 04. |
-| | 03 Cipher Run | Hold Building 01 for 12 seconds, then reach Building 03. |
-| Whiteout · Frost Array | 01 Cold Front | Survive for 35 seconds, then reach Building 03. |
-| | 02 Chain Reaction | Hold Buildings 02, 04 and 01 in order for 8 seconds each. |
-| | 03 Final Signal | Destroy the command drone, then extract at Building 03. |
-
-Follow the turquoise diamond on the radar and in the world. The distance is measured to the center of the numbered building. Move within three meters of that point to reach it. A hold timer counts down only while **IN ZONE** is shown. Stepping out pauses it and returning resumes it.
-
-Pause to check your current objective. After a defeat, **Retry episode** restarts that episode. Completed episodes are saved in this browser on this device when local storage is available. Select a checked episode to replay it. Leaving an unfinished episode resets its objectives.
+| Dead Air · Relay Station | 01 First Contact | Get access key · Bldg 03 · 3s → Link relay · Bldg 02 · 4s → Extract at gate 02 |
+|  | 02 Power Cycle | Trace power · Node 01 · 3s → Restart grid · Bldg 01 · 5s → Extract at gate 04 |
+|  | 03 Trace Route | Intercept call · Node 03 · 3s → Trace source · Bldg 04 · 6s → Extract at gate 01 |
+| Dust Trail · Sunfall Ruins | 01 Dead Drop | Enter building 03 → Collect cipher · Bldg 02 · 6s → Extract at gate 02 |
+|  | 02 Ambush | Find courier · Node 02 · 3s → Recover radio · Bldg 04 · 5s → Extract at gate 03 |
+|  | 03 Cipher Run | Decode files · Bldg 01 · 6s → Send data · Node 04 · 3s → Extract at gate 03 |
+| Whiteout · Frost Array | 01 Cold Front | Check sensors · Node 02 · 3s → Restore heat · Bldg 03 · 5s → Extract at gate 04 |
+|  | 02 Chain Reaction | Cut power · Bldg 02 · 4s → Cut backup · Bldg 04 · 4s → Shut array · Bldg 01 · 5s → Extract at gate 01 |
+|  | 03 Final Signal | Destroy the command drone → Erase records · Bldg 03 · 5s → Extract at gate 03 |
+| Black Tide · Helix Port | 01 Customs Check | Scan cargo · Node 01 · 3s → Copy manifest · Bldg 01 · 4s → Extract at gate 01 |
+|  | 02 Blind Channel | Enter building 04 → Tag shipment · Node 02 · 3s → Extract at gate 03 |
+|  | 03 Ship to Shore | Board crane · Bldg 04 · 5s → Track vessel · Node 03 · 3s → Signal ship · Node 04 · 3s → Extract at gate 02 |
+|  | 04 Last Ferry | Find terminal · Node 01 · 3s → Lower ramp · Bldg 02 · 6s → Extract at gate 04 |
+| Flashpoint · Ember Works | 01 Red Shift | Enter building 02 → Start coolant · Bldg 03 · 5s → Extract at gate 03 |
+|  | 02 Heat Sink | Open valve · Node 04 · 3s → Seal tank · Node 03 · 3s → Extract at gate 01 |
+|  | 03 Pressure Drop | Read gauge · Node 02 · 3s → Vent steam · Bldg 03 · 6s → Extract at gate 02 |
+|  | 04 Meltdown | Destroy the command drone → Trip breaker · Node 02 · 5s → Extract at gate 04 |
+| Wild Signal · Canopy Lab | 01 Lost Patrol | Enter building 03 → Find tracks · Node 01 · 3s → Extract at gate 02 |
+|  | 02 Fern Crossing | Find recorder · Bldg 01 · 4s → Test signal · Node 03 · 3s → Extract at gate 04 |
+|  | 03 Silent Grove | Mark trail · Node 04 · 3s → Enter building 04 → Recover tape · Bldg 02 · 5s → Extract at gate 02 |
+|  | 04 Field Notes | Copy logs · Bldg 01 · 5s → Send logs · Node 02 · 3s → Hide trail · Node 01 · 3s → Extract at gate 03 |
+| Night Run · Meridian Line | 01 Turnstile | Find pass · Node 01 · 3s → Unlock gates · Bldg 02 · 4s → Extract at gate 02 |
+|  | 02 Blue Express | Read board · Node 02 · 3s → Route train · Bldg 04 · 5s → Extract at gate 01 |
+|  | 03 Switchyard | Enter building 01 → Reset points · Node 04 · 3s → Open tunnel · Bldg 03 · 5s → Extract at gate 03 |
+|  | 04 Midnight Local | Start train · Bldg 02 · 5s → Clear track · Node 03 · 5s → Extract at gate 03 |
+| Thin Air · Summit Ridge | 01 Base Camp | Locate crew · Node 02 · 3s → Warm radio · Bldg 03 · 4s → Extract at gate 01 |
+|  | 02 Echo Test | Enter building 02 → Aim west dish · Node 04 · 3s → Aim east dish · Node 03 · 3s → Extract at gate 01 |
+|  | 03 Icebreaker | Tune radio · Bldg 01 · 5s → Fix antenna · Node 02 · 3s → Extract at gate 04 |
+|  | 04 Zenith | Destroy the command drone → Send distress · Bldg 03 · 6s → Extract at gate 02 |
+| Aftermath · Red Mesa | 01 Gatekeepers | Find seal · Node 02 · 3s → Open gate · Bldg 03 · 5s → Extract at gate 03 |
+|  | 02 Carved Path | Read tablet · Node 01 · 3s → Read glyph · Node 04 · 3s → Decode map · Node 03 · 3s → Extract at gate 04 |
+|  | 03 Buried Code | Get code · Bldg 02 · 6s → Find vault · Node 02 · 3s → Extract at gate 01 |
+|  | 04 End of Line | Destroy the command drone → Set cipher · Node 03 · 5s → Seal vault · Bldg 01 · 6s → Extract at gate 03 |
 
 ## Online rooms
 
-**Hosting.** Open the [live game](https://saeed-kasmani.github.io/dead-signal/) and select **Multiplayer**. Choose a call sign and starting weapon. Select **Team Deathmatch**, **Versus** or **Co-op**, pick a map, then choose **Create room**. Use **Copy link** to share the invite privately. If clipboard access is blocked, select and copy the link manually. Start once everyone appears in the roster. The host's difficulty setting applies to co-op.
+**Hosting.** Open the [live game](https://saeed-kasmani.github.io/dead-signal/) and select **Multiplayer**. Choose a call sign and starting weapon. Select **Team Deathmatch**, **Versus**, **Co-op survival** or **Campaign co-op**, pick a map or episode, then choose **Create room**. Use **Copy link** to share the invite privately. If clipboard access is blocked, select and copy the link manually. Start once everyone appears in the roster. The host's difficulty setting applies to co-op.
 
 **Joining.** Open the entire link, including the `#room=` part. Enter a call sign, pick your weapon and press **Join room**. Wait for the host to start. Click the play area to capture the mouse. You can switch weapons during the match.
 
 - **Team Deathmatch** supports 2–8 players. The lobby assigns players to Atlas or Viper, with up to four per team. Check your team before the host starts. The first team to 30 kills wins. Friendly fire is off. Teammates have cyan armbands and name tags. Opponents have red armbands. Respawns take three seconds. The round stops if one team empties.
 - **Versus** supports 2–4 players and is a free-for-all. Get 10 kills to win. Red diamonds on the radar mark opponents. A kill earns one point regardless of weapon. You return after three seconds.
-- **Co-op** supports 2–4 players and has five shared waves. Look for teammates' names, cyan armbands and cyan radar diamonds. Health and ammo belong to individual players, supplies are shared, and friendly fire is off. You respawn after five seconds if someone survives. The round ends if the whole squad falls.
+- **Co-op survival** supports 2–4 players and has five shared waves. Look for teammates' names, cyan armbands and cyan radar diamonds. Health and ammo belong to individual players, supplies are shared, and friendly fire is off. You respawn after five seconds if someone survives. The round ends if the whole squad falls.
 - **All online modes** give two seconds of protection on spawn. Esc or P opens your menu while the match continues. Select **Resume** to get back in. Online scores are separate from solo records.
 - **Rematches** use the same lobby. The host can change the map or mode between matches. New players can join while the lobby is open. If only the host remains, the game returns to the lobby. Closing the host tab ends the room.
 
@@ -60,7 +94,7 @@ Invite links grant access to anyone who has them. Direct connections can reveal 
 
 Each map is 60 × 60 world units and has four numbered, single-story buildings. Walk through an open doorway to enter. Each building has two opposite entrances and a side exit. The radar shows the walls, openings and cover. Soldiers can enter, hide behind equipment and fire through doors. Drones watch the exits from outside.
 
-To reach an interior quickly, start on **Sunfall Ruins** and hold **S** for about two seconds. You’ll back into building 03 facing the courtyard.
+In Survival, to reach an interior quickly, start on **Sunfall Ruins** and hold **S** for about two seconds. You’ll back into building 03 facing the courtyard.
 
 | Location | Terrain | Buildings |
 | --- | --- | --- |
@@ -107,6 +141,8 @@ Click the game to capture the mouse again if the browser releases it. If capture
 
 ## Phone controls
 
+Gameplay uses landscape orientation. If the browser cannot switch automatically, disable rotation lock and turn your phone sideways. The rotate prompt pauses the solo simulation. Online matches continue, so turn the phone before starting. The menus and layout editor still work in portrait.
+
 For two-thumb play, start in landscape. Drag the right **MOVE** pad or press and drag on the right third of the screen to start a joystick at your thumb. Push all the way forward to sprint. Drag on the left to look around. A quick swipe turns faster than small adjustments. Hold and drag either **FIRE** button to aim while shooting. The two buttons share one weapon. If you press both, firing continues until you release both. Tap **ADS** to zoom and drag it to steer. Tap **DUCK** to crouch or stand. **JUMP** also exits crouch.
 
 Under **Controls**, adjust **ADS speed** for fine aim or disable sprint at full push. In every mode, tap **FIRE** for a single shot or hold it to keep shooting. Aiming alone never fires a shot.
@@ -133,5 +169,5 @@ Open **Settings** from the main menu or tap **II → Settings** while playing. T
 | The browser displays source code | Download the raw HTML file or extract the repository ZIP. Open the saved file in your browser. |
 | No 3D view appears | Check that your browser supports WebGL 2 and WebAssembly. If hardware acceleration is disabled, enable it and restart the browser. |
 | The mouse leaves the game | Click **Resume** or click the arena to capture the mouse again. Press Escape to release it. |
-| No sound | Select **Deploy** to start audio. Check the mute icon and the volume slider in **Settings**. |
+| No sound | Select **Survival** to start audio. Check the mute icon and the volume slider in **Settings**. |
 | Scores or preferences disappeared | These live in browser storage. Changing the browser, private browsing session or local file location can change what is available. |

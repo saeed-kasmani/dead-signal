@@ -19,7 +19,7 @@ The browser allocates `STATE_SIZE` double-precision values in WebAssembly memory
 
 [src/rooms.js](../src/rooms.js) opens a [PeerJS](https://peerjs.com/docs/) connection when the user creates or joins a room. The invite fragment contains a random 128-bit identifier. GitHub Pages serves the same static HTML for every room. The browser uses PeerJS Cloud for signaling and the library's default ICE configuration for WebRTC connectivity. A host accepts up to seven guest data channels for Team Deathmatch or three for Versus and Co-op. There is no persistent room service, account system or host migration.
 
-[arena/multiplayer.blood](../arena/multiplayer.blood) switches between eight player records so each uses the existing movement, hitscan and inventory code. The host runs a single world clock, handles shared pickups and resolves damage. Versus uses player hit volumes and the same solid geometry as solo. Co-op chooses a living target for each enemy and checks projectiles against all living players. A match ends at 30 team kills, the tenth versus kill, the final wave clear or a squad wipe.
+[arena/multiplayer.blood](../arena/multiplayer.blood) switches between eight player records so each uses the existing movement, hitscan and inventory code. The host runs a single world clock, handles shared pickups and resolves damage. Versus uses player hit volumes and the same solid geometry as solo. Co-op chooses a living target for each enemy and checks projectiles against all living players. A match ends at 30 team kills, the tenth versus kill, successful extraction, the final survival wave or a squad wipe.
 
 In Team Deathmatch the host assigns alternating team slots and distinct spawn lanes on opposite sides of the map. Friendly players are excluded from hit tests. The host keeps team totals independently of connected players and tracks each attacker's last hit per target. A kill awards assists for hits in the previous eight seconds and clears that target's history. [scoreboard.js](../src/scoreboard.js) ranks the replicated player counters. The renderer uses separate scratch space for eight avatar poses.
 
@@ -29,9 +29,13 @@ In Team Deathmatch the host assigns alternating team slots and distinct spawn la
 
 [src/network.js](../src/network.js) packs dynamic regions into Float32 snapshots every third host tick and at match end. Guests send controls and a sequence number. The host normalizes aim, bounds movement, validates weapon choices and stops stale inputs after 500 ms. Guests use step flag 2 to predict only movement and replay up to 12 unacknowledged ticks after a correction. Hits, scores and inventory remain host decisions. The host can modify their own game, so rooms are designed for trusted friends.
 
-### Solo campaign
+### Campaign
 
-[src/missions.js](../src/missions.js) defines each series, starting wave, map and ordered goals. [src/campaign.js](../src/campaign.js) handles briefings and stores completed episode indices under `dead-signal.campaign.v1`. Keep indices stable across releases. [arena/campaign.blood](../arena/campaign.blood) evaluates the active goal once per tick. Each task contains a kind, a target value and an optional building number. Reach and hold objectives use the same room centers as the renderer. The command drone mission keeps extraction open after wave five. A zero task count preserves five-wave survival and network matches.
+[src/missions.js](../src/missions.js) defines 33 ordered missions, guard counts, routes and objectives. [src/campaign.js](../src/campaign.js) stores completed episode indices under `dead-signal.campaign.v1`. Keep indices stable across releases. [arena/campaign.blood](../arena/campaign.blood) places guards once at buildings and supply points. The objective counter advances once per simulation tick. An individual player can complete a task. Extraction requires every active player inside the ring.
+
+The room lobby sends the campaign ID and map. All participants derive static geometry and objectives from the episode. Campaign co-op uses the normal co-op simulation with a nonzero task count. The host publishes task index and progress in the same snapshots as health and enemy state. Each browser persists completion after the host signals victory. A new room prefix keeps older snapshot formats separate.
+
+[route.js](../src/route.js) builds a half-meter grid around expanded collision volumes and searches backward from the goal. It avoids diagonal corner cuts and supplies both the radar path and [ground trail](../src/trail.js). [arena/maps.blood](../arena/maps.blood) defines the layouts and their rotations. [landscape.js](../src/landscape.js) builds the six new environments and renders cover from the same collision volumes. [landscape-mode.js](../src/landscape-mode.js) requests orientation changes on phones and handles the manual rotation fallback.
 
 ### Touch input
 
@@ -91,9 +95,10 @@ blood build --emit cdylib --target wasm32 arena.step -o ../assets/arena.wasm
 
 - `npm test` runs the compiled simulation directly. It checks all three maps, 15 starting loadouts, 12 interiors, combat, pickups, navigation and win and loss conditions.
 - `npm run test:browser` opens the standalone file in Chrome using Playwright. It checks for network requests and browser errors, then exercises settings, deployment, aiming, shooting, pausing, map changes and emulated touch controls.
-- `npm run test:campaign` checks all nine episodes in WebAssembly, then uses a mobile Chrome fixture to test pause, failure, retry, unlocking, persistence and returning to survival. Set `GAME_URL` to exercise the published menu.
+- `npm run test:campaign` checks all 33 episodes, walks each route with the WebAssembly collision solver, then uses a mobile Chrome fixture to test pause, failure, retry, unlocking, persistence and returning to survival. Set `GAME_URL` to exercise the published menu.
 - `npm run test:gyro` uses synthetic phone motion to check permissions, saved settings, sensitivity, rotation, pausing and disabling input. `MOBILE=1 npm run test:multiplayer` checks assisted aiming in a real room. Add `TDM=1` for the eight-player version.
 - `npm run test:touch` checks editing, persistence across reloads, cancellation, orientation changes, multitouch sprinting and shooting in mobile Chrome emulation. Set `GAME_URL` to test a published build.
+- `npm run test:coop` tests shared objectives, guest interactions, extraction, progression, rematches and squad defeat across two Chrome contexts using real signaling. Add `MOBILE=1` to exercise the touch interface.
 - `npm run test:multiplayer` serves the built HTML on loopback and uses separate Chrome contexts and real PeerJS signaling. It tests joining, shooting, scoring, leaving, switching to co-op, teammate movement and host shutdown. Set `FULL_ROOM=1` to check four players and rejection of a fifth. Set `TDM=1` to check eight independent players, overflow, scoring and microphone controls. Chrome supplies synthetic audio for this test. Set `GAME_URL=https://saeed-kasmani.github.io/dead-signal/` to check the published site.
 - To distribute a playable build, copy only `index.html`. The build includes all referenced assets and third-party notices. For source distribution, keep the lockfile, assets, licenses and compiled module together.
 
