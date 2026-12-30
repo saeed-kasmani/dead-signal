@@ -99,6 +99,38 @@ try {
   await mobile.tap('[data-slot=map][value="1"]')
   await mobile.tap('[data-slot=gun][value="3"]')
   await mobile.tap('#launch')
+  // Read the HUD's control centers, ammo counter and radar offset during a two-thumb gesture.
+  await mobile.evaluate(() => {
+    const hud = document.getElementById('hud').getContext('2d')
+    const draw = hud.fillText.bind(hud)
+    const translate = hud.translate.bind(hud)
+    window.controlsTest = {}
+    hud.fillText = (label, x, y, ...rest) => {
+      if (label === 'MOVE' || label === 'FIRE') window.controlsTest[label] = x * hud.getTransform().a
+      if (label === '05') window.controlsTest.fired = true
+      draw(label, x, y, ...rest)
+    }
+    hud.translate = (x, y) => {
+      if (y < 0) window.controlsTest.playerZ = -y
+      translate(x, y)
+    }
+  })
+  await mobile.waitForFunction(() => window.controlsTest.MOVE > 700 && window.controlsTest.FIRE < 140)
+  const session = await mobile.context().newCDPSession(mobile)
+  const touch = (type, touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const fire = { id: 1, x: 88, y: 252 }
+  const move = { id: 2, x: 767, y: 243 }
+  await touch('touchStart', [fire, move])
+  await touch('touchMove', [fire, { ...move, y: move.y - 40 }])
+  await mobile.waitForFunction(() => window.controlsTest.fired && window.controlsTest.playerZ < 11.8)
+  await touch('touchEnd', [])
+  await mobile.setViewportSize({ width: 390, height: 844 })
+  await mobile.waitForFunction(
+    () =>
+      window.controlsTest.MOVE < 340 && window.controlsTest.MOVE > 280 && window.controlsTest.FIRE < 140,
+  )
+  await mobile.setViewportSize({ width: 844, height: 390 })
+  await mobile.waitForFunction(() => window.controlsTest.MOVE > 700)
   await mobile.touchscreen.tap(804, 84)
   assert.equal(await mobile.textContent('h1'), 'PAUSED')
   await mobile.close()

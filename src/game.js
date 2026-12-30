@@ -91,13 +91,13 @@ function resize() {
   buttons.splice(
     0,
     buttons.length,
-    { x: 88, y: h - 138, r: 52, label: 'MOVE' },
-    { x: w - 77, y: h - 147, r: 41, label: 'FIRE' },
+    { x: 88, y: h - 138, r: 41, label: 'FIRE' },
+    { x: w - 77, y: h - 147, r: 48, label: 'MOVE' },
     { x: w - 158, y: h - 130, r: 27, label: 'ADS' },
     { x: w - 61, y: h - 224, r: 27, label: 'LOAD' },
     { x: w - 135, y: h - 202, r: 27, label: 'SWAP' },
-    { x: w - 211, y: h - 185, r: 26, label: 'JUMP' },
-    { x: 183, y: h - 121, r: 26, label: 'DUCK' },
+    { x: Math.max(155, w - 211), y: h - 185, r: 26, label: 'JUMP' },
+    { x: w < 410 ? 88 : 183, y: h - (w < 410 ? 218 : 121), r: 26, label: 'DUCK' },
     { x: w - 40, y: 84, r: 22, label: 'II' },
   )
 }
@@ -157,9 +157,9 @@ for (const id of ['sens', 'level', 'gain', 'motion', 'blood', 'fov', 'invert']) 
 }
 const controls = coarse
   ? [
-      ['Move', 'Left pad'],
-      ['Look around', 'Drag right'],
-      ['Fire', 'Hold FIRE'],
+      ['Move', 'Right pad'],
+      ['Look around', 'Drag on left'],
+      ['Fire', 'Hold left FIRE'],
       ['Toggle aim', 'ADS'],
       ['Reload / switch', 'LOAD / SWAP'],
       ['Jump / crouch', 'JUMP / DUCK'],
@@ -383,7 +383,7 @@ canvas.onpointerdown = (e) => {
     const x = e.clientX,
       y = e.clientY
     const b = buttons.find((o) => Math.hypot(o.x - x, o.y - y) < o.r + 5)
-    const type = b?.label ?? (x < innerWidth * 0.34 ? 'MOVE' : 'LOOK')
+    const type = b?.label ?? (x > innerWidth * 0.66 ? 'MOVE' : 'LOOK')
     fingers.set(e.pointerId, { x, y, type })
     if (type === 'FIRE') trigger = pressed = true
     if (type === 'LOAD') s[K.LOAD] = 1

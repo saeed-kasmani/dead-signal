@@ -83,7 +83,7 @@ An empty magazine triggers a reload if spare rounds remain. Switching weapons in
 | Pause | Escape or P |
 | Resume | Select Resume or press P |
 
-Click the game to capture the mouse again if the browser releases it. If capture is unavailable, drag to look or use the keyboard. On a touch screen, move with the left pad and drag on the right to look. Hold **FIRE** to shoot. Tap **ADS** to toggle aiming, **LOAD** to reload and **SWAP** to switch weapons. Landscape orientation is recommended. The settings menu includes Recruit, Standard and Veteran difficulty. Difficulty applies to a new run. High scores and preferences use browser storage when available.
+Click the game to capture the mouse again if the browser releases it. If capture is unavailable, drag to look or use the keyboard. On a touch screen, drag the **MOVE** pad on the right to walk. Drag on the left to look around, or hold and drag **FIRE** on the left to aim while shooting. Tap **ADS** to toggle aiming, **LOAD** to reload and **SWAP** to switch weapons. Landscape orientation is recommended. The settings menu includes Recruit, Standard and Veteran difficulty. Difficulty applies to a new run. High scores and preferences use browser storage when available.
 
 ## Troubleshooting
 
