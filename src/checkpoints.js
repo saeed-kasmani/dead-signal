@@ -19,6 +19,7 @@ const ranges = [
   [K.LOOK, K.LOOK + K.SLOTS * 3],
   [K.RECHARGE, K.MARKS + 3 * K.SLOTS],
   [K.COVER, K.COVER + 20],
+  [K.DEADLINE, K.BLAST_Z + 1],
 ]
 export function checkpoint(id, online = false) {
   try {
@@ -32,6 +33,10 @@ export function checkpoint(id, online = false) {
       !Number.isFinite(data.pitch)
     )
       return null
+    if (data.rows?.length === ranges.length - 1 && !data.version) {
+      data.legacy = true
+      data.rows.push(Array(K.BLAST_Z + 1 - K.DEADLINE).fill(0))
+    }
     if (!ranges.every(([a, b], i) => data.rows[i]?.length === b - a && data.rows[i].every(Number.isFinite)))
       return null
     const head = data.rows[0]
@@ -66,7 +71,14 @@ export function checkpoint(id, online = false) {
 export function saveRun(ep, s, yaw, pitch, names = null) {
   if (!ep || !!s[K.ONLINE] !== !!names || s[K.HP] <= 0 || s[K.END]) return false
   try {
-    const data = { stage: ep.stage, yaw, pitch, rows: ranges.map(([a, b]) => Array.from(s.subarray(a, b))) }
+    const data = {
+      version: 22,
+      legacy: !ep.site,
+      stage: ep.stage,
+      yaw,
+      pitch,
+      rows: ranges.map(([a, b]) => Array.from(s.subarray(a, b))),
+    }
     if (names) {
       data.team = names.slice(0, 4).map((name, i) => {
         if (!name) return null
@@ -112,6 +124,8 @@ export function restoreSquad(s, data, names) {
   const level = s[K.LEVEL]
   restore(s, data)
   s[K.LEVEL] = level
+  const carrier = s[K.CARRIER]
+  s[K.CARRIER] = 0
   const roster = data.team.slice()
   const charges = s.slice(K.RECHARGE, K.RECHARGE + K.MAX_PLAYERS)
   s.fill(0, K.RECHARGE, K.RECHARGE + K.MAX_PLAYERS)
@@ -122,6 +136,7 @@ export function restoreSquad(s, data, names) {
     if (!row || row.fields[K.HP] <= 0) continue
     const p = K.PLAYERS + K.PLAYER_SIZE * i,
       old = row.fields
+    if (carrier === match + 1) s[K.CARRIER] = i + 1
     roster[match] = null
     s[K.RECHARGE + i] = charges[match]
     for (const [start, end] of [

@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.1.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.2.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -10,13 +10,15 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for up to
 
 ## Campaign · Solo or 2–4 friends
 
-Start **Campaign → Dead Air → First Contact**. Nine series contain **45 episodes**. Finish all five episodes in a series to open the next one. Each episode takes you through 18 stages with 72 objectives, including the rally points and extraction. Routes cover more than four kilometers. Allow about an hour for a tactical run. Combat, exploration, sprinting and squad size can change that time considerably.
+Start **Campaign → Dead Air → First Contact**. Nine series contain **45 episodes**. Finish all five episodes in a series to open the next one. Each episode has **18 distinct stages and 72 objectives**. Select **Route** in the briefing to preview the stops and their objectives. A rescue tram moves only while someone stays beside it. A cargo case slows its carrier. At the neon arcade, your choice of entrance changes the next objective.
+
+The opening and finale take place in the series’ home region. The 16 missions in between take you through all nine regions in an episode-specific order. Each stage has a different mission and landmark within that episode. Later episodes revisit these settings with changed streets, supporting objectives and approaches. See the [stage guide](docs/PLAYING.md#stage-guide).
 
 **Pause → Save game** records your position, health, ammo, threats and objective progress. Open **Campaign → Continue game** on the same browser and device. Solo play also saves at checkpoints. In co-op the host keeps a separate squad save. [How to save and resume](docs/PLAYING.md#save-and-resume)
 
 Choose **Recruit**, **Standard** or **Veteran**, then equip a field kit. Use **G** or **KIT** to mark nearby contacts, interrupt surveillance or supply your team. Each stage starts with 28–36 soldiers. Avoid cameras or shoot them before they call reinforcements. Follow the arrows upstairs and watch for the yellow X marking breakable side entrances.
 
-Select **Start episode** to play alone. To play with friends, choose **Host co-op → Create room → Copy link**. Send the link to your squad, wait for them to join and press **Start match**. Any teammate can work on the current objective. Everyone must reach the extraction gate together. Each player saves the completed episode locally. See the [episode guide](docs/PLAYING.md#campaign).
+Select **Start episode** to play alone. To play with friends, choose **Host co-op → Create room → Copy link**. Send the link to your squad, wait for them to join and press **Start match**. You can split up to activate pressure pads or cover the teammate carrying the case. Everyone must reach the final extraction gate together. Each player saves the completed episode locally. See the [episode guide](docs/PLAYING.md#campaign).
 
 ## Play with friends
 

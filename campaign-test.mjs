@@ -31,6 +31,155 @@ function checkFree(x, z) {
     )
   }
 }
+// Exercise the real movement, ADS checks, timers and switch hits. Guards
+// are removed to isolate navigation. Reinstate targets for search objectives.
+function verifyOrder(ep, index, pathTo) {
+  const [kind, amount, d] = ep.goals[index]
+  const m = K.POINTS + 6 * index
+  const pos = () => [s[K.PX], s[K.PZ]]
+  const move = ([x, z, high = false]) => {
+    const path = pathTo(...pos(), x, z, high)
+    for (const [u, v] of path) {
+      for (let j = 0; j < 18; j++) {
+        const dx = u - s[K.PX],
+          dz = v - s[K.PZ],
+          r = Math.hypot(dx, dz)
+        if (r < 0.001) break
+        s[K.AIM_X] = dx / r
+        s[K.AIM_Z] = dz / r
+        s[K.WALK] = Math.min(1, r / ((s[K.CARRIER] ? 4.5 : 5.9) * K.DT))
+        step(2)
+        routeSeconds[ep.id] += K.DT
+      }
+      assert.ok(
+        Math.hypot(u - s[0], v - s[1]) < 0.01,
+        JSON.stringify([ep.name, ep.chapter, kind, 'blocked', pos(), [u, v]]),
+      )
+    }
+    s[K.WALK] = 0
+    assert.ok(
+      Math.hypot(x - s[0], z - s[1]) < 0.8,
+      JSON.stringify([ep.name, ep.chapter, kind, 'unreachable', pos(), [x, z]]),
+    )
+    assert.equal(s[K.EYE] > K.DECK, high)
+  }
+  const aim = (x, y, z) => {
+    const dx = x - s[0],
+      dy = y - s[K.EYE],
+      dz = z - s[1]
+    const len = Math.hypot(dx, dy, dz)
+    s[K.AIM_X] = dx / len
+    s[K.AIM_Y] = dy / len
+    s[K.AIM_Z] = dz / len
+  }
+  const tick = (n = 1) => {
+    for (let j = 0; j < n && s[K.TASK_INDEX] === index; j++) step()
+  }
+  const shoot = (x, y, z) => {
+    aim(x, y, z)
+    s[K.COOLDOWN] = 0
+    s[K.TRIGGER] = 1
+    step()
+    s[K.TRIGGER] = 0
+  }
+  const targets = { SWEEP: [0, 4], HUNT: [8, 12, 16], TARGET_GUARD: [0], TRACK: [0] }[kind]
+  if (targets) {
+    for (const offset of targets) {
+      const slot = offset + d - 1,
+        a = K.ENEMIES + slot * K.STRIDE,
+        p = K.POSTS + slot * K.POST_SIZE
+      s.set([s[p], 1.53 + s[p + 15], s[p + 1], 72, K.SOLDIER, 0, 0.35, 0, 72], a)
+    }
+    for (const offset of targets) {
+      const a = K.ENEMIES + (offset + d - 1) * K.STRIDE
+      const point = destination(s, K)
+      move(point)
+      if (kind === 'TRACK') {
+        s[K.PZ] += 1.2
+        s[K.ADS] = 1
+        for (let j = 0; j < 150 && s[K.TASK_INDEX] === index; j++) {
+          aim(s[a], s[a + 1], s[a + 2])
+          step()
+        }
+        s[K.ADS] = 0
+      } else {
+        step()
+        assert.equal(s[K.TASK_INDEX], index)
+        s[a + 3] = 0
+        step()
+      }
+    }
+  } else if (kind === 'BLACKOUT' || kind === 'EYE_CAM') {
+    for (let j = 0; j < amount; j++) {
+      const point = destination(s, K)
+      move(point)
+      shoot(point[0], 3.58, point[1] - 1)
+    }
+  } else {
+    move(destination(s, K))
+    switch (kind) {
+      case 'BREACH':
+        for (let j = 0; j < 4 && s[K.TASK_INDEX] === index; j++) shoot(s[m] - 1.5, 1.65, s[m + 1])
+        break
+      case 'ESCORT':
+        s[K.PX] = 20
+        tick(50)
+        assert.equal(s[K.TASK_VALUE], 0)
+        s[K.PX] = 30
+        for (let j = 0; j < 3000 && s[K.TASK_INDEX] === index; j++) {
+          s[K.PZ] = 85 - s[K.TASK_VALUE]
+          step()
+        }
+        break
+      case 'DUAL':
+        step()
+        assert.equal(s[K.TASK_VALUE], 1)
+        move(destination(s, K))
+        step()
+        break
+      case 'SCOPE':
+        tick(4)
+        assert.equal(s[K.TASK_VALUE], 0)
+        aim(s[m], 3.2, s[m + 1])
+        s[K.ADS] = 1
+        tick(130)
+        s[K.ADS] = 0
+        break
+      case 'KEYPAD':
+        for (const n of String(s[K.CODE])) {
+          shoot(s[m] + (Number(n) - 2) * 1.25, 1.65, s[m + 1])
+          tick(18)
+        }
+        break
+      case 'CHOICE':
+        if (ep.id % 2) move([s[m + 4], s[m + 5]])
+        step()
+        break
+      case 'BRANCH':
+        if (s[K.CHOICE_ID] === 2) {
+          step()
+          break
+        }
+      case 'FUSE':
+        shoot(s[m], 1.65, s[m + 1])
+        break
+      case 'SNEAK':
+        tick(6)
+        assert.equal(s[K.TASK_VALUE], 0)
+        s[K.CROUCH] = 1
+        tick(amount * 60 + 1)
+        s[K.CROUCH] = 0
+        s[K.LOWER] = 0
+        s[K.EYE] = 1.65
+        break
+      default:
+        tick(amount * 60 + 1)
+    }
+  }
+  s[K.AIM_Y] = 0
+  s[K.AIM_X] = 0
+  s[K.AIM_Z] = -1
+}
 const routeSeconds = episodes.map(() => 0)
 for (const base of episodes)
   for (let stage = 0; stage < K.STAGES; stage++) {
@@ -40,7 +189,15 @@ for (const base of episodes)
     for (const x of [-2.4, -0.8, 0, 0.8, 2.4]) checkFree(x, s[K.PZ])
     for (let i = 0; i < 4; i++) checkFree(s[K.SUPPLY + i * 3], s[K.SUPPLY + i * 3 + 1])
     assert.ok(s[K.PZ] - s[K.EXIT_Z] >= 220)
-    assert.equal(ep.goals.length, 4)
+    assert.ok(ep.goals.length >= 3 && ep.goals.length <= 5)
+    assert.ok(s.every(Number.isFinite))
+    if (stage > 0) assert.notEqual(ep.biome, phase(base, stage - 1).biome)
+    if (!stage) {
+      const trip = Array.from({ length: K.STAGES }, (_, i) => phase(base, i))
+      assert.equal(new Set(trip.map((p) => p.site)).size, 18)
+      assert.equal(new Set(trip.map((p) => p.goals.map((g) => g[0]).join('/'))).size, 18)
+      assert.equal(trip.flatMap((p) => p.goals).length, 72)
+    }
     assert.ok(ep.guards >= 28 && ep.guards <= 36)
     const patrols = []
     for (let i = 0; i < K.SLOTS; i++) {
@@ -72,6 +229,11 @@ for (const base of episodes)
       if (kind === 'COMMAND') {
         x = s[K.CAMERAS]
         z = s[K.CAMERAS + 1] + 1
+      }
+      if (K[kind] >= K.TAKE) {
+        verifyOrder(ep, index, pathTo)
+        assert.equal(s[K.TASK_INDEX], index + 1, ep.name + ' / ' + ep.chapter + ' / ' + kind)
+        continue
       }
       assert.ok(s[K.PZ] - z >= 14, ep.name + ' destination out of order')
       const path = pathTo(s[K.PX], s[K.PZ], x, z, !!ep.goals[index][4])
@@ -140,11 +302,56 @@ for (const base of episodes)
     assert.equal(s[K.LEFT], initial)
   }
 console.log(
-  'Guided walking and objective timers with no combat (minutes)',
+  'Scripted movement baseline with combat disabled (minutes)',
   Math.round(Math.min(...routeSeconds) / 60),
   Math.round(Math.max(...routeSeconds) / 60),
 )
 console.log(episodes.length * K.STAGES + ' playable stage layouts verified')
+// A timeout must re-arm the course. Neither the clock nor an active alarm
+// should count as a completed task or discard the episode.
+const sample = (site) =>
+  Array.from({ length: 18 }, (_, i) => phase(episodes[0], i)).find((ep) => ep.site === site)
+for (const site of [5, 14]) {
+  start(sample(site))
+  s[K.TASK_INDEX] = 1
+  s[K.DEADLINE] = K.DT
+  step()
+  assert.equal(s[K.TASK_INDEX], 0)
+  assert.equal(s[K.END], 0)
+}
+start(sample(3))
+s[K.TASK_INDEX] = 1
+s[K.PX] = s[K.POINTS + 6]
+s[K.PZ] = s[K.POINTS + 7]
+s[K.CROUCH] = 1
+s[K.ALARM] = 4
+step()
+assert.equal(s[K.TASK_VALUE], 0)
+// A downed carrier leaves the case where another player can recover it.
+s.fill(0)
+setupEpisode(s, K, sample(1))
+s[K.ONLINE] = 2
+const host = K.PLAYERS,
+  guest = host + K.PLAYER_SIZE
+for (const p of [host, guest]) {
+  s[p + K.ACTIVE] = 1
+  s[p + K.AIM_Z] = -1
+}
+s[K.AIM_Z] = -1
+step(1)
+s[host] = s[K.POINTS]
+s[host + 1] = s[K.POINTS + 1]
+step()
+assert.equal(s[K.CARRIER], 1)
+s[host + K.HP] = 0
+s[host + K.RESPAWN] = 5
+step()
+assert.equal(s[K.CARRIER], 0)
+s[guest] = s[K.CASE_X]
+s[guest + 1] = s[K.CASE_Z]
+step()
+assert.equal(s[K.CARRIER], 2)
+console.log('Timed retries, alarm denial and squad case recovery passed')
 function approach(level) {
   start(episodes[0])
   s[K.LEVEL] = level
@@ -283,6 +490,10 @@ try {
   await page.goto(process.env.GAME_URL || pathToFileURL('index.html').href)
   await tap('campaign')
   assert.equal(await page.locator('[data-series]').count(), series.length)
+  await tap('phaseStatus')
+  assert.equal(await page.locator('#tripStops li').count(), 18)
+  assert.equal(new Set(await page.locator('#tripStops h3').allTextContents()).size, 18)
+  await tap('closeTrip')
   await page.tap('[data-episode="1"]')
   assert.ok(await page.isDisabled('#startEpisode'))
   assert.ok(await page.isDisabled('#hostEpisode'))
@@ -312,10 +523,10 @@ try {
   for (const [i, room] of [3, -1, 2, 0].entries()) {
     await page.evaluate(
       ({ i, room }) => {
-        const m = room === -1 ? K.SUPPLY + 3 : room ? K.ROOMS + 4 * (room - 1) : K.EXIT_X
+        const m = i === 1 || i === 2 ? K.POINTS + i * 6 : room ? K.ROOMS + 4 * (room - 1) : K.EXIT_X
         state[K.PX] = state[m]
         state[K.PZ] = state[m + 1]
-        if (i === 1 || i === 2) state[K.TASK_VALUE] = state[K.TASKS + 3 * i + 1] - 0.05
+        if (i === 2) state[K.BOARDS + state[m + 2]] = 0
       },
       { i, room },
     )
@@ -356,7 +567,7 @@ try {
     ]),
     [0, 0, 6.15, 0, 0, 17, 84, 0, 500, 1],
   )
-  // Fast-forward to each rally gate, exercise the actual transition and
+  // Move to each actual final objective, exercise the transition and
   // verify that credit only arrives after the eighteenth stage.
   for (let stage = 1; stage < K.STAGES; stage++) {
     await page.waitForFunction((i) => state[K.STAGE] === i && state[K.ELAPSED] > 0.1, stage)
@@ -365,10 +576,19 @@ try {
       '[0,1,2,33,34]',
     )
     await page.evaluate(() => {
-      state[K.TASK_INDEX] = 3
-      state[K.PX] = state[K.EXIT_X]
-      state[K.PZ] = state[K.EXIT_Z]
-      state[K.EYE] = 1.65
+      const last = state[K.TASK_COUNT] - 1
+      const task = K.TASKS + 3 * last,
+        m = K.POINTS + 6 * last
+      const kind = state[task]
+      state[K.TASK_INDEX] = last
+      const point = [K.EXTRACT, K.WITHDRAW].includes(kind) ? K.EXIT_X : m
+      state[K.PX] = state[point]
+      state[K.PZ] = state[point + 1]
+      state[K.EYE] = 1.65 + (state[m + 3] ? K.DECK : 0)
+      state[K.VY] = 0
+      state[K.TASK_VALUE] = kind === K.FUSE ? 1 : state[task + 1] - 0.01
+      state[K.ALARM] = 0
+      for (let i = 0; i < 4; i++) state[K.CAMERAS + i * K.CAMERA_SIZE + 2] = 0
       state[K.SHIELD] = 10
     })
   }

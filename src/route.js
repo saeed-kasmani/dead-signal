@@ -81,6 +81,40 @@ export function destination(s, K) {
   const task = K.TASKS + 3 * s[K.TASK_INDEX],
     kind = s[task],
     num = s[task + 2] - 1
+  if (kind >= K.TAKE) {
+    const m = K.POINTS + s[K.TASK_INDEX] * 6
+    const x = s[m],
+      z = s[m + 1]
+    if (kind === K.EYE_CAM || kind === K.BLACKOUT) {
+      let c = K.CAMERAS + num * K.CAMERA_SIZE
+      if (kind === K.BLACKOUT)
+        for (let j = 0; j < 4; j++) {
+          c = K.CAMERAS + j * K.CAMERA_SIZE
+          if (s[c + 2]) break
+        }
+      return [s[c], s[c + 1] + 1, false, 3.58]
+    }
+    if ([K.HUNT, K.SWEEP, K.TARGET_GUARD, K.TRACK].includes(kind)) {
+      const group = kind === K.HUNT ? [8, 12, 16] : kind === K.SWEEP ? [0, 4] : [0]
+      for (const offset of group) {
+        const a = K.ENEMIES + (num + offset) * K.STRIDE
+        if (s[a + 3] > 0) return [s[a], s[a + 2], s[a + 1] > K.DECK, s[a + 1]]
+      }
+    }
+    if (kind === K.ESCORT) return [30, 85 - s[K.TASK_VALUE], false, 2.1]
+    if (kind === K.DELIVER && !s[K.CARRIER]) return [s[K.CASE_X], s[K.CASE_Z]]
+    if (kind === K.DUAL && s[K.PAD_A] > 0) return [s[m + 4], s[m + 5]]
+    if (kind === K.BRANCH && s[K.CHOICE_ID] === 2) return [s[m + 4], s[m + 5], true]
+    if (kind === K.WITHDRAW) {
+      const c = K.CAMERAS + num * K.CAMERA_SIZE
+      const b = K.ROOMS + s[c + 11] * 4
+      return [s[b], s[b + 1]]
+    }
+    if (kind === K.BREACH) return [x, z, false, 1.6]
+    if (kind === K.FUSE || kind === K.KEYPAD || kind === K.BRANCH || kind === K.SCOPE)
+      return [x, z + 2.15, false, kind === K.SCOPE ? 3.2 : 1.65]
+    return [x, z, !!s[m + 3]]
+  }
   if (kind === K.DISABLE) {
     const b = K.CAMERAS + K.CAMERA_SIZE * s[K.TASK_INDEX]
     return [s[b], s[b + 1] + 1]

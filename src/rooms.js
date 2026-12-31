@@ -15,7 +15,7 @@ const clean = (name) =>
         .slice(0, 16)
     : ''
 const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < count
-const prefix = 'dead-signal-21-'
+const prefix = 'dead-signal-22-'
 const code = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 
@@ -81,6 +81,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     map,
     level,
     savedStage = 0,
+    legacy = false,
     resuming = false,
     episodeId = -1,
     playingEpisode = null
@@ -111,7 +112,9 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
   const description = () =>
     episodeId >= 0
       ? 'Campaign · 2–4 players · ' +
-        locations[map].name +
+        phase(episodes[episodeId], savedStage, legacy).chapter +
+        ' · ' +
+        locations[phase(episodes[episodeId], savedStage, legacy).biome ?? map].name +
         ' / ' +
         episodes[episodeId].name +
         ' · ' +
@@ -121,7 +124,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
         ' of ' +
         K.STAGES +
         ' · ' +
-        phase(episodes[episodeId], savedStage)
+        phase(episodes[episodeId], savedStage, legacy)
           .goals.map((g) => describe(g))
           .join(' → ')
       : mode === 3
@@ -162,6 +165,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     level = cfg.level
     savedStage = episodeId >= 0 ? squadStage(episodeId) : 0
     resuming = episodeId >= 0 && checkpoint(episodeId, true)?.stage === savedStage
+    legacy = resuming && !!checkpoint(episodeId, true)?.legacy
     $('objective').textContent = description()
     if (connected) sync()
   }
@@ -247,6 +251,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
           map,
           level,
           episodeId,
+          legacy,
           savedStage,
           resuming,
           msg,
@@ -317,7 +322,8 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     home()
     lobby(message)
   }
-  function launch(stage = 0, resume = false) {
+  function launch(stage = 0, resume = false, old = false) {
+    legacy = old
     resuming = resume
     ticks = 0
     motion.clear()
@@ -331,7 +337,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     s[K.MAP_ID] = map
     s[K.LEVEL] = level
     savedStage = stage
-    playingEpisode = episodes[episodeId] ? phase(episodes[episodeId], stage) : null
+    playingEpisode = episodes[episodeId] ? phase(episodes[episodeId], stage, legacy) : null
     if (playingEpisode) setupEpisode(s, K, playingEpisode)
     for (const l of links) {
       l.input = null
@@ -359,8 +365,9 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       return status('Finish the previous series or episode first.')
     const stage = episodeId >= 0 ? squadStage(episodeId) : 0
     const resume = episodeId >= 0 && checkpoint(episodeId, true)?.stage === stage
-    broadcast({ type: 'start', stage, resume })
-    launch(stage, resume)
+    legacy = resume && !!checkpoint(episodeId, true)?.legacy
+    broadcast({ type: 'start', stage, resume, legacy })
+    launch(stage, resume, legacy)
   }
   function receive(l, data) {
     l.last = performance.now()
@@ -448,6 +455,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       episodeId = m.episodeId
       map = m.map
       resuming = m.resuming === true
+      legacy = m.legacy === true
       savedStage = valid(m.savedStage, K.STAGES) ? m.savedStage : 0
       level = m.level
       gunsById = m.gunsById
@@ -456,7 +464,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       if (active && playingEpisode && pending && applyFrame(s, me, pending) && s[K.END] === 1)
         story.complete(playingEpisode)
       if (!valid(m.stage, K.STAGES)) return fail('Incompatible stage')
-      launch(m.stage, m.resume === true)
+      launch(m.stage, m.resume === true, m.legacy === true)
     }
   }
   function attach(c) {
@@ -639,6 +647,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
           if (won && story.available(next)) episodeId = next
           savedStage = squadStage(episodeId)
           resuming = checkpoint(episodeId, true)?.stage === savedStage
+          legacy = resuming && !!checkpoint(episodeId, true)?.legacy
           episodeOptions(episodeId)
           map = episodes[episodeId].map
           sync(summary)

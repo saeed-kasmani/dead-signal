@@ -204,6 +204,10 @@ priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
 priv fn mission(mut s: [f64]) {
     let task = TASKS+3*s[TASK_INDEX].to_u64()
     let kind = s[task]
+    if kind >= TAKE {
+        field_order(mut s,s[TASK_INDEX].to_u64(),kind)
+        return
+    }
     let extraction = kind == EXTRACT
     let x = s[EXIT_X]
     let z = s[EXIT_Z]

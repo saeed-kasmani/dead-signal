@@ -12,9 +12,11 @@ Your selection is saved locally when storage is available. All five weapons stay
 
 Start with **Dead Air → First Contact**. Each of the nine series has five episodes. Complete them in order to unlock the next series. Check marks carry forward from earlier versions. If a series gained new episodes, finish those to reopen later series. A friend can invite you to a later episode and you keep credit for it. Your own earlier requirements still apply when you start or host a game.
 
-Choose your weapon under **Map & weapons**, then select your difficulty and field kit in the briefing. Choose **Start episode**. Each episode contains 18 stages. Complete three tasks and regroup at the gate in each one. The last gate ends the episode. Each new stage starts with fresh health and ammunition. The full route covers more than four kilometers. An hour is a planning estimate for tactical play. Your pace and the number of fights determine the actual time.
+Choose your weapon under **Map & weapons**, then select your difficulty and field kit in the briefing. Choose **Start episode**. Select **Route** beside the difficulty selector to preview all 18 stops in your episode. The highlighted card is the current stage. Each stop has three to five objectives. Some end as soon as you finish the assignment. Others need the squad together. Each new stage starts with fresh health and ammunition. There is no minimum play time.
 
 ### Save and resume
+
+An existing v2.1 checkpoint resumes on its original stage so your position stays valid. Complete that stage to enter the new route. A new episode uses the redesigned stages immediately.
 
 - **Solo** — Press **P**, **Esc** or **II**, select **Save game** and wait for **Game saved ✓**. Return to **Campaign** and select **Continue game**. Select the same episode if you have multiple saves. After a defeat, **Load checkpoint** returns you to the last save.
 - **Autosaves** — Solo play saves at stage changes, after objectives and roughly every 30 seconds of play. When health falls below 35, routine saves preserve the previous checkpoint if one exists. Leaving through the pause menu also attempts a save. Save manually before closing a mobile browser.
@@ -25,13 +27,40 @@ Choose your weapon under **Map & weapons**, then select your difficulty and fiel
 
 1. Select an unlocked episode and choose **Host co-op**, or open **Multiplayer → Campaign co-op** and pick an episode.
 2. Enter a call sign, choose a starting weapon and select **Create room**. Use **Copy link** to invite up to three friends. Guests can join the host’s unlocked episode even if they have not played earlier episodes.
-3. Wait for everyone to join and press **Start match**. Any teammate can complete a task. The squad sees the same countdown. Leaving a zone pauses its timer unless someone else stays inside. More people in the zone do not speed it up.
-4. All connected players must be alive at the extraction gate together. A downed player respawns after five seconds if a teammate survives. You rejoin at the last completed site, or at the local supply cache after a camera, officer or drone objective. Before the first objective you return to the starting point. If everyone falls, retry the episode in the same room.
+3. Wait for everyone to join and press **Start match**. The squad shares progress and timers. More people in one zone do not speed it up. A case must be delivered by its carrier. If they go down, another player can recover it.
+4. All connected players must be alive at the extraction gate together. A downed player respawns after five seconds if a teammate survives. You rejoin near the last completed site or at its district supply cache. Before the first objective you return to the starting point. If everyone falls, retry the episode in the same room.
 5. Everyone who finishes gets completion credit in their own browser. The lobby selects the next episode in that series when one is available. The host can replay a cleared episode or choose another unlocked series.
 
 ### Follow the route
 
-Each stage has four districts. Watch the district name and stage number beneath the objective. Follow turquoise arrows around obstacles, into buildings and up the stairs for **↑ 2F**. Stay within three meters of a terminal for a hold or scan. Scans work even after someone collects the supply. Some objectives require destroying a marked camera or command drone, or eliminating a specific officer. You can avoid other guards. Enter the gate ring within 1.6 meters to regroup or extract.
+Each stage has four districts. Watch the mission name and stage number beneath the objective. Follow turquoise arrows around obstacles, into buildings and up the stairs for **↑ 2F**. Stay within three meters of a terminal for a hold or scan. Scans work even after someone collects the supply. Some objectives require destroying a marked camera or command drone, or eliminating a specific officer. You can avoid other guards. At the final gate, get within 1.6 meters of the marker to extract.
+
+### Stage guide
+
+The route starts with **Border crossing** and ends with **Final approach**. The middle missions appear in a different order for each episode. The table describes the main challenge at each location. Check **Route** for your exact objectives. Mission types and scenery are shared across episodes.
+
+| Stage | What to do |
+| --- | --- |
+| Border crossing | Follow the distress lead, collect a transit pass and shoot the yellow X until the side entrance opens. Board the shuttle together for three seconds. |
+| Listening post | Hold ADS on each glowing beacon until it registers. A clear sightline is required. Transmit the bearings upstairs. |
+| Split signal | Choose pad A outside or B in the office. A leads to a red fuse you can shoot. B leads upstairs. Avoid firing during the line tap. |
+| Black tide | Trigger the ship horn at the port. Nearby guards converge on the sound. Survive their response. |
+| The flashover | Shoot the pressure valve, reach the charge site and plant the device. Everyone needs to move at least 18 meters away to detonate it. |
+| Silent market | Crouch at the marked point, stay quiet and break camera sight. Active alarms interrupt stealth progress. |
+| Night express | Use ADS on the marked courier before taking them down. If they fall early, the mission can still advance. |
+| Twin locks | Activate A in the street and B inside the office. A plate stays active for 17 seconds. Sprint between them solo or split up with a teammate. |
+| Hollow timber | Hunt the three marked patrol members, then track the scout leader. The marker follows the current target. |
+| Lifeline tram | Stay within nine meters of the rescue tram as it travels 165 meters along the tracks. It stops when everyone moves away. |
+| Overdrive | Charge the coil and restore both connections before the shared clock expires. Missing the window returns you to the coil. |
+| Spillway | Prime the pump, race to the valve and keep soldiers six meters away from the outlet. A timeout resets the pump sequence. |
+| Radio blackout | Destroy all four cameras. Jamming buys time, but each camera must be physically disabled. |
+| Redoubt | Clear the marked defenders on both floors. Plant a charge and withdraw to a safe distance. |
+| Bell tower | Secure the bell, then defend the upstairs sanctuary. Progress drains if everyone leaves. |
+| Mirror field | Shoot the numbered switches in the order on the HUD. A wrong number resets the sequence. Single shots work best. |
+| Bonded freight | Retrieve the case and take it to customs. The carrier moves more slowly. Recover a dropped case at its last position. |
+| Final approach | Return to your home region, complete the episode-specific finale below and extract together. |
+
+![A selection of the campaign environments](../assets/stages.webp)
 
 ### Reconnaissance and equipment
 
@@ -135,7 +164,7 @@ Invite links grant access to anyone who has them. Direct connections can reveal 
 
 ## Maps and buildings
 
-Campaign stages measure 72 × 240 meters, with 228 meters between the starting line and the extraction line. Look for the four numbered buildings with open doors, stairs and second-floor windows. Additional houses and towers are exterior scenery. Survival and competitive maps measure 60 × 60 meters and retain their single-story interiors.
+Campaign areas measure 72 × 240 meters. Your route depends on the assignment and can double back, branch or end inside a building. Look for the four numbered buildings with open doors, stairs and second-floor windows. Additional houses and towers are exterior scenery. Survival and competitive maps measure 60 × 60 meters and retain their single-story interiors.
 
 | Location | Districts in order |
 | --- | --- |

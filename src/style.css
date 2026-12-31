@@ -1947,3 +1947,134 @@ body > #scoreboard {
 #menu.sub footer {
   display: none;
 }
+#briefing #phaseStatus {
+  height: 28px;
+  padding: 0 8px;
+  font: 600 11px var(--mono);
+  color: #92fae5;
+  border: 1px solid #4e938b;
+  white-space: nowrap;
+}
+#itinerary {
+  padding: 0;
+  width: min(94vw, 880px);
+  max-height: 91dvh;
+  border: 1px solid #4a535c;
+  border-top: 4px solid var(--red);
+  background: #0b1117;
+  color: #f8fafa;
+  box-shadow: 0 20px 55px #0009;
+  scrollbar-color: #48686d #131f27;
+}
+#itinerary::backdrop {
+  background: #02070bcc;
+  backdrop-filter: blur(7px);
+}
+#itinerary header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0f171f;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 18px;
+  border-bottom: 1px solid #394752;
+}
+#itinerary h2 {
+  font-size: clamp(23px, 4vw, 36px);
+  margin: 4px 0 0;
+}
+#itinerary strong {
+  font: 600 12px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #80e5d5;
+}
+#itinerary button {
+  height: 36px;
+  font-size: 16px;
+}
+#tripStops {
+  padding: 14px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+#tripStops li {
+  background: #17222c;
+  border: 1px solid #31404b;
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: 90px;
+}
+#tripStops li[aria-current] {
+  border-color: #76fce1;
+  box-shadow: inset 0 -3px #76fce1;
+}
+.tripPhoto {
+  aspect-ratio: 2.38;
+  background-size: 300% 600%;
+  background-position: center;
+}
+#tripStops li > div:last-child {
+  padding: 12px 15px 16px;
+}
+#tripStops h3 {
+  font:
+    23px Anton,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 5px 0 8px;
+  letter-spacing: 0.025em;
+}
+#tripStops p {
+  font: 600 16px/1.26 var(--ui);
+  color: #d2dbe1;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #briefing #phaseStatus {
+    height: 23px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  #itinerary header {
+    padding: 7px 14px;
+  }
+  #itinerary header strong {
+    display: none;
+  }
+  #tripStops {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .tripPhoto {
+    height: 92px;
+    aspect-ratio: auto;
+  }
+}
+#itinerary header {
+  left: 0;
+  right: 0;
+  letter-spacing: normal;
+}
+#itinerary header div {
+  display: block;
+}
+.atlasTile {
+  position: relative;
+  overflow: hidden;
+}
+.atlasTile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 288/177;
+  transform: translateY(-50%);
+  background: var(--atlas) var(--tile) / 300% 600% no-repeat;
+}

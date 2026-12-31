@@ -1,8 +1,11 @@
+import { equipment } from './equipment.js'
 import * as T from 'three'
 import { guideFor, destination } from './route.js'
 const K = STATE_OFFSETS
 
-export function trail(scene, s, { box, group, flat, decal, label, glow }) {
+export function trail(scene, s, api) {
+  const { box, group, flat, decal, label, glow } = api
+  const update = equipment(scene, s, api)
   const gate = group(scene)
   const lamp = flat(0x55ffdd)
   for (const side of [-1, 1]) {
@@ -15,7 +18,8 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
   decal(
     gate,
     label(
-      (s[K.STAGE] + 1 < K.STAGES ? 'RALLY  0' : 'EXTRACT  0') + s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1) + 2],
+      (s[K.SITE] === 17 ? 'SHUTTLE  0' : s[K.STAGE] + 1 < K.STAGES ? 'RALLY  0' : 'EXTRACT  0') +
+        s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1) + 2],
       '#102328',
       '#80ffe4',
       135,
@@ -66,13 +70,18 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
       previous = ''
       pathTo = guideFor(s, K)
     }
-    gate.visible = !!s[K.TASK_COUNT]
+    gate.visible = s[K.SITE] === 0 || s[K.SITE] >= 17
     gate.position.set(s[K.EXIT_X], 0, s[K.EXIT_Z])
     const target = destination(s, K)
     const kind = s[K.TASKS + s[K.TASK_INDEX] * 3]
-    const high = s[K.UP_TASK] === s[K.TASK_INDEX] + 1,
+    update(target, kind)
+    const high = target?.[2] ?? s[K.UP_TASK] === s[K.TASK_INDEX] + 1,
       height = high ? K.DECK : 0
-    consoleUnit.visible = !!target && (kind === K.SCAN || kind === K.HOLD)
+    consoleUnit.visible =
+      !!target &&
+      (kind === K.SCAN ||
+        kind === K.HOLD ||
+        [K.CHARGE, K.CHAIN, K.USE, K.TAP, K.LURE, K.SPRINT_TO].includes(kind))
     if (consoleUnit.visible) consoleUnit.position.set(target[0] + 0.72, height, target[1])
     ring.visible = !!target
     if (!target) {
@@ -83,7 +92,7 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
       px = s[K.PX],
       pz = s[K.PZ]
     ring.position.set(tx, height + 0.065, tz)
-    ring.scale.setScalar(kind === K.EXTRACT ? 1.6 / 3 : 1)
+    ring.scale.setScalar(kind === K.EXTRACT ? 1.6 / 3 : kind === K.ESCORT ? 2.8 : 1)
     const key = [px, pz, tx, tz, height, s[K.EYE] + s[K.LOWER]].map((v) => Math.round(v * 2)).join('/')
     if (key !== previous) {
       previous = key
@@ -102,6 +111,17 @@ export function trail(scene, s, { box, group, flat, decal, label, glow }) {
     const distance = Math.hypot(tx - px, tz - pz, height - s[K.EYE] - s[K.LOWER] + 1.65)
     const [x, z] = path.length > 8 ? path[6] : target
     const y = path.length > 8 ? (path[6][2] ?? 0) + 1 : height + 1
+    if (target[3] && distance < 14) {
+      const aim = [K.KEYPAD, K.SCOPE, K.FUSE, K.BRANCH].includes(kind)
+      return {
+        x: kind === K.BREACH ? tx - 1.5 : tx,
+        z: aim ? tz - 2.15 : [K.BLACKOUT, K.EYE_CAM].includes(kind) ? tz - 1 : tz,
+        y: target[3],
+        focus: true,
+        distance,
+        path,
+      }
+    }
     if (kind === K.DISABLE && distance < 16) return { x: tx, z: tz - 1, y: 3.58, distance, path }
     if (kind === K.OFFICER && distance < 15) return { x: tx, z: tz, y: 1.95, distance, path }
     return { x, z, y, distance, path }

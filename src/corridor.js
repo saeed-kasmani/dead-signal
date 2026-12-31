@@ -1,3 +1,4 @@
+import { landmark, tracks, spans } from './landmarks.js'
 import * as T from 'three'
 import { road, kinds, regions } from './world.js'
 import { floor, paint, barrier, wall } from './surfaces.js'
@@ -256,7 +257,10 @@ export function corridor(g, s, api, accent) {
   const shops = ['PHARMACY', 'BOOKS', 'CAFE', 'GROCERY'].map((title) =>
     label(title, '#16363b', '#f9e6c7', 118),
   )
-  const paths = road(id, s[K.ROUTE])
+  const site = s[K.SITE]
+  spans(g, site, api, s, K)
+  if (site === 6) tracks(g, api, dark, steel)
+  const paths = road(id, s[K.ROUTE], site)
   const roadbed = asphalt.clone()
   if (natural) roadbed.color.set(id === 7 ? 0xbbc8cc : 0x916f4e)
   const width = natural ? 4.6 : id === 6 ? 12 : 8
@@ -267,7 +271,13 @@ export function corridor(g, s, api, accent) {
     const street = group(g, (x + u) / 2, 0, (z + v) / 2)
     street.rotation.y = Math.atan2(x - u, z - v)
     decal(street, roadbed, 0, 0.009 + i * 0.0005, 0, width, len + 1, true)
-    if (!natural) {
+    if (site === 7) {
+      for (const side of [-1, 1]) {
+        box(street, steel, side * 0.84, 0.07, 0, 0.095, 0.11, len)
+        box(street, yellow, side * 3.1, 0.021, 0, 0.17, 0.025, len)
+      }
+      for (let z = -len / 2; z < len / 2; z += 1.36) box(street, dark, 0, 0.043, z, 2.43, 0.062, 0.31)
+    } else if (!natural) {
       for (let k = -len / 2 + 2; k < len / 2; k += 5) box(street, stripe, 0, 0.021, k, 0.09, 0.01, 2.05)
       for (const side of [-1, 1]) {
         box(street, yellow, side * (width / 2 - 0.34), 0.021, 0, 0.1, 0.01, len)
@@ -306,6 +316,10 @@ export function corridor(g, s, api, accent) {
       h = s[k + 4],
       coat = paintwork[(j + id) % 4]
     const sector = Math.floor((j - 56) / 35)
+    if (type === 'landmark') {
+      landmark(o, site, sector, h, api, { dark, steel, yellow, glass, lamp, lit, coat, red, stripe, slate })
+      continue
+    }
     if (type === 'tree' || type === 'pine') {
       tree(o, h, type === 'pine', j)
       continue

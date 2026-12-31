@@ -61,13 +61,17 @@
 <div id="episodeList" role="group" aria-label="Episodes"></div>
 <section id="missionDetails">
 <div class="missionBar"><strong id="seriesMap"></strong><span id="missionWeapon"></span></div>
-<div id="phaseLine"><label>Difficulty <select id="missionLevel"><option value="-1">Recruit</option><option value="0">Standard</option><option value="1">Veteran</option></select></label><span id="phaseStatus"></span></div>
+<div id="phaseLine"><label>Difficulty <select id="missionLevel"><option value="-1">Recruit</option><option value="0">Standard</option><option value="1">Veteran</option></select></label><button id="phaseStatus" aria-haspopup="dialog"></button></div>
 <div id="kitLine"><label>Field kit <select id="fieldKit"><option value="1">Pulse</option><option value="2">Jammer</option><option value="3">Supply</option></select></label><span id="kitTip"></span></div>
 <ol id="objectives"></ol>
 <button id="freshRun" hidden>Start over</button>
 </section>
 </div>
 <div class="missionBar"><button id="exitBriefing"><svg><use href="#back"/></svg>Back</button><button id="hostEpisode">Host co-op</button><button class="primary" id="startEpisode"></button></div>
+</dialog>
+<dialog id="itinerary" aria-labelledby="tripTitle">
+<header><div><strong>Campaign route</strong><h2 id="tripTitle"></h2></div><button id="closeTrip">Back</button></header>
+<ol id="tripStops"></ol>
 </dialog>
 <main id="loadout" hidden>
 <div class="eyebrow"><i></i> DEPLOYMENT</div>
@@ -114,7 +118,7 @@
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.1</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.2</small>
 </footer>
 </div>
 <dialog id="touchEditor" aria-label="Touch layout">

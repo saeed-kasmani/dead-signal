@@ -1,3 +1,4 @@
+import { lighting } from './landmarks.js'
 import { security } from './security.js'
 import { trail } from './trail.js'
 import { landscape } from './landscape.js'
@@ -583,6 +584,7 @@ export function createScene(canvas, s) {
     scene.backgroundIntensity = [0.84, 0.28, 0.93, 0.09, 0.59, 1.25][map - 3]
     scene.backgroundRotation.y = route * 1.57 + 0.8
   }
+  if (campaign) lighting(scene, sun, hemi, s[K.SITE])
   scene.traverse((o) => {
     if (o.isPoints || (o.isLineSegments && o.material.transparent)) shelter(o, s)
   })
@@ -675,7 +677,8 @@ export function createScene(canvas, s) {
   const cameras = campaign ? security(scene, s, { group, box, cyl, flat, glow }) : null
   let guide, routeInfo
   function draw(dt, yaw, pitch, cfg) {
-    if (s[K.TASK_COUNT] && !cfg.preview) guide ??= trail(scene, s, { box, group, flat, decal, label, glow })
+    if (s[K.TASK_COUNT] && !cfg.preview)
+      guide ??= trail(scene, s, { box, group, flat, decal, label, glow, cyl, mesh, burst, vec })
     routeInfo = guide?.()
     cameras?.()
     const time = s[K.ELAPSED]

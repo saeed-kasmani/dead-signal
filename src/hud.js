@@ -1,3 +1,4 @@
+import { instruction } from './operations.js'
 import { regions } from './world.js'
 import { describe } from './missions.js'
 import { guns } from './catalog.js'
@@ -223,7 +224,9 @@ export function hud(canvas, s) {
       const tint = '#77f6e2'
       const mid = Math.max(x, 275)
       const width = Math.min(340, 2 * (mid - 158), 2 * (w - mid - 24))
-      const title = goal ? describe(goal, s[K.TASK_VALUE]).toUpperCase() : 'OBJECTIVES COMPLETE'
+      const title = goal
+        ? (K[goal[0]] >= K.TAKE ? instruction(goal, s, K) : describe(goal, s[K.TASK_VALUE])).toUpperCase()
+        : 'OBJECTIVES COMPLETE'
       rect(mid - width / 2, 17, width, 67, dark)
       text(
         'EP ' + pad(episode.index + 1) + '  /  ' + episode.name.toUpperCase(),
@@ -236,7 +239,7 @@ export function hud(canvas, s) {
       )
       text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
       const area = Math.max(0, Math.min(3, Math.floor((K.LONG_Z - s[K.PZ]) / 60)))
-      const district = regions[episode.map][area]
+      const district = episode.site ? episode.chapter : regions[episode.map][area]
       rect(mid - width / 2, 85, width, 24, dark)
       text(
         pad(episode.stage + 1) + '/' + K.STAGES + ' · ' + district.toUpperCase(),
@@ -280,6 +283,18 @@ export function hud(canvas, s) {
         )
         rect(mid - 105, 137, 210 * (raised ? s[K.ALARM] / 9 : risk), 3, raised ? red : gold)
       }
+      if (goal && s[K.CARRIER] && !risk && !s[K.ALARM]) {
+        text(
+          s[K.CARRIER] === s[K.SELF] + 1
+            ? 'CARRYING CASE'
+            : 'CASE / ' + (names?.[s[K.CARRIER] - 1] || 'SQUADMATE'),
+          mid,
+          130,
+          15,
+          gold,
+          'center',
+        )
+      }
       const fraction = goal ? s[K.TASK_VALUE] / goal[1] : 0
       rect(mid - width / 2, 81, width, 3, '#fff4')
       rect(mid - width / 2, 81, (width * (index + fraction)) / episode.goals.length, 3, tint)
@@ -312,8 +327,22 @@ export function hud(canvas, s) {
           c.restore()
         }
         diamond(rx + l * Math.sin(angle), ry - l * Math.cos(angle), 6)
+        if ((goal[0] === 'CHOICE' || goal[0] === 'DUAL') && !s[K.PAD_A] && !s[K.PAD_B]) {
+          const m = K.POINTS + 6 * index
+          for (const offset of [0, 4]) {
+            const dx = s[m + offset] - s[K.PX],
+              dz = s[m + offset + 1] - s[K.PZ]
+            const azimuth = Math.atan2(dx, -dz) - yaw
+            const radius = Math.min(50, Math.hypot(dx, dz) * 2.45)
+            const u = rx + Math.sin(azimuth) * radius,
+              v = ry - Math.cos(azimuth) * radius
+            rect(u - 9, v - 9, 18, 18, dark)
+            text(offset ? 'B' : 'A', u, v + 6, 17, offset ? gold : tint, 'center')
+          }
+        }
         if (
           distance > (goal[0] === 'EXTRACT' ? 1.6 : 3) ||
+          route.focus ||
           ['COMMAND', 'DISABLE', 'OFFICER'].includes(goal[0])
         ) {
           const target = new Vector3(route.x, route.y, route.z).project(camera)
@@ -333,7 +362,13 @@ export function hud(canvas, s) {
           )
         } else
           text(
-            goal[0] === 'EXTRACT' && s[K.ONLINE] ? 'WAIT FOR SQUAD' : 'IN ZONE',
+            ['BOARD', 'TEAM_UP', 'EXTRACT'].includes(goal[0]) && s[K.ONLINE]
+              ? 'WAIT FOR SQUAD'
+              : goal[0] === 'DRAIN'
+                ? 'CLEAR 6 M RADIUS'
+                : goal[0] === 'WITHDRAW'
+                  ? 'WAIT FOR SQUAD'
+                  : 'IN ZONE',
             mid,
             160,
             18,

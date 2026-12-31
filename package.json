@@ -1,6 +1,6 @@
 {
   "name": "dead-signal",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Browser FPS with solo, co-op, versus, eight-player team deathmatch and voice chat powered by Blood and WebAssembly",
   "scripts": {
     "test": "node test.mjs",

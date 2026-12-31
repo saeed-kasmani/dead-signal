@@ -1,6 +1,7 @@
 import { checkpoint, clearRun } from './checkpoints.js'
 import { series, episodes, describe, phase } from './missions.js'
 import { locations as maps, guns } from './catalog.js'
+import atlas from '../assets/stages.webp'
 import relay from '../assets/region-0.webp'
 import ruins from '../assets/region-1.webp'
 import frost from '../assets/region-2.webp'
@@ -35,12 +36,51 @@ export function campaign(cfg, launch, host) {
     const id = episodes.findIndex((ep, i) => ep.map === map && !completed.has(i))
     return id < 0 ? episodes.findIndex((ep) => ep.map === map) : id
   }
+  function preview(current) {
+    const list = $('tripStops')
+    $('tripTitle').textContent = current.name
+    list.replaceChildren()
+    for (let i = 0; i < STATE_OFFSETS.STAGES; i++) {
+      const step = i === current.stage ? current : phase(episodes[current.id], i)
+      const item = document.createElement('li')
+      const pic = document.createElement('div')
+      pic.className = 'tripPhoto'
+      const tile = (step.site ?? 17) - 1
+      if (step.site === 17 || step.site === 18 || !step.site) {
+        pic.style.backgroundImage = 'url(' + art[step.map] + ')'
+        pic.style.backgroundSize = 'cover'
+      } else {
+        pic.classList.add('atlasTile')
+        pic.style.setProperty('--atlas', 'url(' + atlas + ')')
+        pic.style.setProperty('--tile', (tile % 3) * 50 + '% ' + Math.floor(tile / 3) * 20 + '%')
+      }
+      const note = document.createElement('div'),
+        line = document.createElement('strong'),
+        name = document.createElement('h3'),
+        goals = document.createElement('p')
+      if (i === current.stage) item.setAttribute('aria-current', 'step')
+      line.textContent =
+        String(i + 1).padStart(2, '0') +
+        '  /  ' +
+        maps[step.biome ?? step.map].name +
+        (i === current.stage ? '   •   CURRENT' : i < current.stage ? '   ✓' : '')
+      name.textContent = step.chapter
+      goals.textContent = step.goals.map((g) => describe(g)).join(' → ')
+      note.append(line, name, goals)
+      item.append(pic, note)
+      list.append(item)
+    }
+    $('itinerary').showModal()
+    list.children[current.stage].scrollIntoView({ block: 'center' })
+  }
+  $('closeTrip').onclick = () => $('itinerary').close()
   function select(id) {
     chosen = id
     const data = checkpoint(id)
-    const episode = phase(episodes[id], data?.stage ?? 0)
+    const episode = phase(episodes[id], data?.stage ?? 0, data?.legacy)
     $('missionLevel').value = data?.rows[0][STATE_OFFSETS.LEVEL] ?? cfg.level
-    $('phaseStatus').textContent = 'Stage ' + (episode.stage + 1) + ' / ' + STATE_OFFSETS.STAGES
+    $('phaseStatus').textContent = 'Route · ' + (episode.stage + 1) + ' / ' + STATE_OFFSETS.STAGES + ' ›'
+    $('phaseStatus').onclick = () => preview(episode)
     $('freshRun').hidden = !data
     $('freshRun').textContent = 'Start over'
     $('freshRun').onclick = () => {
@@ -54,7 +94,7 @@ export function campaign(cfg, launch, host) {
     const map = episode.map
     $('seriesGoal').textContent =
       series[map].goal + '  ' + episode.chapter + '  /  ' + STATE_OFFSETS.STAGES + ' stages'
-    $('seriesMap').textContent = maps[map].name
+    $('seriesMap').textContent = maps[episode.biome ?? map].name
     $('campaignTotal').textContent = completed.size + ' / ' + episodes.length + ' complete'
     $('seriesList').replaceChildren()
     series.forEach((group, i) => {
@@ -148,7 +188,7 @@ export function campaign(cfg, launch, host) {
     dialog.close()
     const data = checkpoint(chosen)
     if (data) data.rows[0][STATE_OFFSETS.LEVEL] = +$('missionLevel').value
-    launch(phase(episodes[chosen], data?.stage ?? 0), data)
+    launch(phase(episodes[chosen], data?.stage ?? 0, data?.legacy), data)
   }
   $('hostEpisode').onclick = () => {
     if (!available(chosen)) return

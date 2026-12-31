@@ -48,6 +48,7 @@ export const kinds = [
   'pine',
   'dish',
   'arch',
+  'landmark',
 ]
 const sizes = {
   city: [4, 5, 16],
@@ -75,7 +76,7 @@ const sizes = {
   dish: [2, 2, 4.2],
   arch: [2.2, 2, 5],
 }
-export function road(map, index) {
+export function road(map, index, site = 0) {
   const knots = plans[map][0]
   const points = knots.map((x, i) => [
     i === 0
@@ -91,6 +92,23 @@ export function road(map, index) {
         (points[i][0] + points[i + 1][0]) / 2 + (i % 2 === index % 2 ? 6 : -6),
         90 - 60 * i,
       ])
+  }
+  if (site) {
+    const width = site === 6 ? 14 : 21
+    for (let i = 1; i < points.length; i++) {
+      const x = points[i][0]
+      const bend =
+        site % 4 === 1
+          ? i % 2
+            ? 11
+            : -10
+          : site % 4 === 2
+            ? Math.sin(i * 1.6) * 16
+            : site % 4 === 3
+              ? 12
+              : 0
+      points[i][0] = Math.round(Math.max(-width, Math.min(width, x * 0.61 + bend)))
+    }
   }
   return points
 }
@@ -126,15 +144,16 @@ function upper(s, K, i, x, z) {
   if (count !== K.UPPER_COUNT) throw Error('Invalid second floor')
 }
 export function prepareWorld(s, K, ep) {
-  const { map, goals } = ep,
+  const { goals, site } = ep,
+    map = s[K.MAP_ID],
     index = s[K.ROUTE]
   let seed = 7193 + map * 7717 + index * 113
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const rooms = order(goals, false),
     caches = order(goals, true)
   const [, sites, inventory] = plans[map],
-    props = inventory.split(' '),
-    path = road(map, index)
+    props = (ep.stock ? ep.stock + ' ' + inventory : inventory).split(' '),
+    path = road(map, index, site)
   const lane = (z) => {
     const j = path.findIndex(([, v]) => v <= z)
     if (j <= 0) return 0
@@ -149,6 +168,7 @@ export function prepareWorld(s, K, ep) {
     [0, 115, 5, 3],
     [s[K.EXIT_X], -113, 5, 4],
   ]
+  if (site === 6) blocked.push([31.5, 0, 1.7, 118])
   const open = (x, z, w, d, gap = 1.2) =>
     Math.abs(x) + w < 35 &&
     Math.abs(z) + d < 118 &&
@@ -160,7 +180,10 @@ export function prepareWorld(s, K, ep) {
   const drone = Number(goals[0][0] === 'COMMAND')
   for (let i = 0; i < 4; i++) {
     const z = 90 - i * 60
-    const x = sites[(i + Math.floor(index / 2)) % 4] * (index % 2 ? -1 : 1)
+    const offset = sites[(i + Math.floor(index / 2)) % 4]
+    const x = site
+      ? Math.sign(offset) * (index % 2 ? -1 : 1) * (12 + ((site * 3 + index + i * 5) % 9))
+      : offset * (index % 2 ? -1 : 1)
     const v = z + Math.round(random() * 16 - 8)
     const u = Math.round(-Math.sign(x) * (6 + random() * 14))
     const w = z + Math.round(random() * 14 - 7)
@@ -186,9 +209,20 @@ export function prepareWorld(s, K, ep) {
       s[K.PROPS + k] = kinds.indexOf(type)
       blocked.push([x, z, a, b])
     }
-    for (let j = 0; j < 35; j++) {
+    if (site) {
+      const heights = [0, 6, 2.8, 5, 12, 7, 9, 4, 6, 5, 9, 6, 12, 6, 8, 10, 7, 5, 10]
+      // Reserve a collision footprint for each site's signature structures.
+      for (const ox of [7, -7, 16, -16, 24, -24, 0]) {
+        const landmarkZ = z + (i === 0 ? -16 : 17)
+        if (!open(ox, landmarkZ, 3, 2.5, 0.45)) continue
+        add(0, 'landmark', ox, landmarkZ, 3, 2.5, heights[site])
+        break
+      }
+    }
+    for (let j = site ? 1 : 0; j < 35; j++) {
       let type = props[(j + i + index) % props.length]
       if (j < 2) type = map === 5 || map === 7 ? 'log' : map === 1 || map === 8 ? 'wall' : 'barrier'
+      else if (ep.stock && j < 10) type = ep.stock.split(' ')[(i + j) % 4]
       else if (j >= 22 && map !== 5 && map !== 7)
         type = ['tree', 'barrier', 'car', 'cargo', 'barrier', 'tree', 'kiosk', 'pine', 'rock'][map]
       let [a, b, h] = sizes[type]

@@ -75,6 +75,18 @@ export function audio(cfg) {
       play(3000, 390, 0.09, volume * 0.19, 0.016, 'noise', side)
       play(99, 44, 0.15, volume * 0.17, 0.009, 'sine', side)
     },
+    foghorn() {
+      play(96, 91, 2.7, 0.18, 0, 'sawtooth')
+      play(140, 138, 2.8, 0.12, 0.04, 'triangle')
+    },
+    bell() {
+      for (const f of [390, 784, 1130, 1940]) play(f, f * 0.996, 2.7, 0.086)
+    },
+    detonate() {
+      play(147, 32, 0.79, 0.65)
+      play(3500, 69, 1, 0.8, 0, 'noise')
+      play(710, 103, 1, 0.37, 0.21, 'noise')
+    },
     breach() {
       play(1760, 86, 0.45, 0.52, 0, 'noise')
       for (let i = 0; i < 5; i++) play(3200, 160, 0.16, 0.16, 0.04 + i * 0.05, 'noise')

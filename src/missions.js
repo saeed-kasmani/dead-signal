@@ -1,3 +1,4 @@
+import { operation, placeOrders } from './operations.js'
 import { prepareWorld } from './world.js'
 // Objectives are stored in campaign order so existing saves retain their IDs.
 const reach = (room) => ['REACH', 1, room]
@@ -175,6 +176,8 @@ export const episodes = series.flatMap((group, map) =>
 )
 export function describe([kind, amount, number, action, upper], value = null) {
   const time = (value === null ? amount : Math.max(0, Math.ceil(amount - value))) + 's'
+  if (!['DISABLE', 'OFFICER', 'EXTRACT', 'REACH', 'COMMAND', 'SCAN', 'HOLD'].includes(kind))
+    return action + (upper ? ' ↑ 2F' : '')
   if (kind === 'DISABLE') return 'Shoot camera 0' + number
   if (kind === 'OFFICER') return 'Eliminate officer 0' + number
   if (kind === 'EXTRACT' && action) return 'Regroup at gate 0' + number
@@ -193,18 +196,25 @@ export function describe([kind, amount, number, action, upper], value = null) {
   )
 }
 export function setupEpisode(s, K, episode) {
-  s[K.MAP_ID] = episode.map
+  s[K.SITE] = episode.site ?? 0
+  s[K.MAP_ID] = episode.biome ?? episode.map
   s[K.STAGE] = episode.stage ?? 0
-  s[K.ROUTE] = episode.index + 5 * s[K.STAGE]
+  s[K.ROUTE] = episode.index + 5 * s[K.STAGE] + (episode.site ? 100 + episode.map * 100 : 0)
   s[K.GUARDS] = episode.guards
   s[K.TASK_COUNT] = episode.goals.length
   episode.goals.forEach(([kind, amount, room = 0], i) => s.set([K[kind], amount, room], K.TASKS + 3 * i))
   s[K.UP_TASK] = episode.goals.findIndex((g) => g[4]) + 1
   prepareWorld(s, K, episode)
+  placeOrders(s, K, episode)
 }
 
-// Each phase takes the squad through a new field layout. The episode's
-// original story objectives and command target form the final phase.
+export function phase(ep, stage = 0, legacy = false) {
+  if (legacy) return legacyPhase(ep, stage)
+  const id = ep.id ?? episodes.indexOf(ep)
+  return operation({ ...episodes[id], id }, stage)
+}
+// Restore only the in-progress stage of a v2.1 save with its original
+// collision layout and tasks. Every subsequent stage uses the new itinerary.
 const operations = [
   ['Insertion', 'Read dispatch', 'Open route'],
   ['First light', 'Cut perimeter power', 'Locate beacon'],
@@ -224,7 +234,7 @@ const operations = [
   ['Infiltration', 'Steal clearance', 'Find entrance'],
   ['Final approach', 'Trace target', 'Arm uplink'],
 ]
-export function phase(ep, stage = 0) {
+function legacyPhase(ep, stage = 0) {
   const base = episodes[ep.id ?? episodes.indexOf(ep)]
   const id = episodes.indexOf(base)
   if (stage === operations.length) return { ...base, id, stage, chapter: base.name }

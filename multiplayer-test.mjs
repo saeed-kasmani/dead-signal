@@ -300,9 +300,9 @@ async function cooperativeCampaign() {
   await move(1, K.SUPPLY)
   await guest.waitForFunction(() => state[K.TASK_VALUE] > 0.3)
   await step(1)
-  await move(0, K.SUPPLY + 3)
+  await move(0, K.POINTS + 6)
   await step(2)
-  await move(0, K.ROOMS)
+  await host.evaluate(() => (state[K.BOARDS + state[K.POINTS + 14]] = 0))
   await step(3)
   await move(0, K.EXIT_X)
   await host.waitForTimeout(400)
@@ -341,13 +341,22 @@ async function cooperativeCampaign() {
       ),
     ),
   )
+  // Twin locks allows one teammate on each pressure plate.
+  await host.evaluate(() => {
+    state[K.TASK_INDEX] = 1
+    state[K.TASK_VALUE] = 0
+  })
+  await move(0, K.POINTS + 6)
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.PAD_A] > 0)))
+  await move(1, K.POINTS + 10)
+  await step(2)
   // Simulate completing the intervening stages, then extract as a team.
   await host.evaluate(() => {
     state[K.STAGE] = K.STAGES - 1
     state[K.TASK_INDEX] = 3
   })
-  await move(0, K.EXIT_X)
-  await move(1, K.EXIT_X)
+  await move(0, K.POINTS + 18)
+  await move(1, K.POINTS + 18)
   for (const p of squad) {
     await p.waitForSelector('#rooms[open]')
     await p.waitForFunction(() =>

@@ -312,6 +312,7 @@ for (let b of document.querySelectorAll('button'))
     })
 function screen(next) {
   if (touch?.dialog.open) touch.dialog.close()
+  if ($('itinerary').open) $('itinerary').close()
   if (story.dialog.open) story.dialog.close()
   if (next === 'home') episode = null
   sound.weather(false)
@@ -329,7 +330,7 @@ function screen(next) {
   $('leave').hidden = home
   $('campaign').hidden = $('kit').hidden = $('multiplayer').hidden = !home
   menu.classList.toggle('mission', !!episode)
-  const site = maps[episode?.map ?? cfg.map]
+  const site = maps[episode?.biome ?? episode?.map ?? cfg.map]
   $('siteName').textContent = site.name.toUpperCase()
   $('siteNo').textContent = site.sector
   document.querySelector('#home .eyebrow').textContent = episode
@@ -368,7 +369,7 @@ function screen(next) {
         ? (last ? 'SERIES' : 'EPISODE') + ' <b>CLEAR</b>'
         : 'MISSION <b>FAILED</b>'
     $('brief').textContent =
-      episode.name + '  /  ' + (episode.stage + 1) + ' of ' + K.STAGES + '  /  ' + info
+      episode.chapter + '  /  ' + (episode.stage + 1) + ' of ' + K.STAGES + '  /  ' + info
     $('deploy').querySelector('span').textContent = pause
       ? 'Resume'
       : won
@@ -488,7 +489,7 @@ $('deploy').onclick = () => {
     story.open(next)
   } else if (episode && mode === 'lost') {
     const data = checkpoint(episode.id)
-    if (data) episode = phase(episode, data.stage)
+    if (data) episode = phase(episode, data.stage, data.legacy)
     play(data)
   } else play()
 }
@@ -679,7 +680,9 @@ function step() {
     disabled = episode && [0, 1, 2, 3].map((i) => s[K.CAMERAS + i * K.CAMERA_SIZE + 2])
   const cooldown = s[K.RECHARGE + s[K.SELF]],
     panels = episode && Array.from(s.subarray(K.BOARDS, K.BOARDS + 4))
-  const task = s[K.TASK_INDEX]
+  const task = s[K.TASK_INDEX],
+    detonated = s[K.BLAST_Z],
+    prior = s[K.TASK_VALUE]
   const shots = s[K.SHOTS],
     hp = s[K.HP],
     wave = s[K.WAVE],
@@ -689,6 +692,17 @@ function step() {
   pressed = false
   s[K.GEAR] = s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
   if (!changed) return
+  if (episode) {
+    const kind = episode.goals[task]?.[0]
+    if (!detonated && s[K.BLAST_Z]) sound.detonate()
+    if (task < s[K.TASK_INDEX]) {
+      if (kind === 'LURE') sound.foghorn()
+      if (s[K.SITE] === 12 && kind === 'ROOF') sound.bell()
+    } else if (task === s[K.TASK_INDEX] && kind === 'KEYPAD' && s[K.TASK_VALUE] !== prior) {
+      if (!s[K.TASK_VALUE]) layer.message('WRONG SWITCH · RESET')
+      sound.click()
+    }
+  }
   if (episode && !room.active) {
     if (s[K.END] === 1 && episode.stage + 1 < K.STAGES) {
       const carry = s.slice(0, K.LEVEL + 1)
@@ -748,7 +762,8 @@ function step() {
     }
   }
   if (wave !== s[K.WAVE]) layer.wave()
-  if (episode && task !== s[K.TASK_INDEX] && !s[K.END]) layer.message('OBJECTIVE COMPLETE')
+  if (episode && task !== s[K.TASK_INDEX] && !s[K.END])
+    layer.message(task > s[K.TASK_INDEX] ? 'TIME OUT · REARM' : 'OBJECTIVE COMPLETE')
   if (shots !== s[K.SHOTS]) {
     if (cfg.blood && scene.hit(0)) splash = true
     scene.fire()

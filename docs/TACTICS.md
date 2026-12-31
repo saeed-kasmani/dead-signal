@@ -14,7 +14,7 @@ The central question for Dead Signal was how to make a player think before cross
 
 Ubisoft's [launch guide](https://www.ubisoft.com/en-us/game/rainbow-six/siege/news-updates/2YagcXYDLVw3niBT2z5ZG7/launch-game-guide-part-1) and [strategy guide](https://www.ubisoft.com/en-ca/game/rainbow-six/siege/news-updates/4zJQtu7C93mOAzchDl1ht8/launch-game-guide-part-4) frame attacking and defending as different jobs around a contested location. Players can gather information and decide which approach to commit to.
 
-Dead Signal places a moving squad on a long route. A stage can ask the squad to silence a camera, reach an upstairs terminal, transmit at a supply node and regroup at a gate. Checking off the last task moves everyone into the next district sequence. A squad can bypass guards. Finishing an episode requires extraction, even when all guards are down.
+Dead Signal places a moving squad on a long route. In one mission, the squad activates the ship horn, survives the patrol response and regroups at the pier. In another, one player can occupy the outdoor pressure plate while a partner reaches the indoor plate. Completing an assignment moves the squad into a different region. A squad can bypass guards. Finishing an episode requires extraction, even when all guards are down.
 
 ### 2. Give information a lifetime
 
@@ -54,7 +54,7 @@ Dead Signal uses nine regional street plans. The city has crosswalks, balconies 
 
 ## Pacing and verification
 
-The episode target is roughly one hour. A route test across the 45 episodes recorded 20–22 minutes of simulated walking and objective timers per episode. It used the route guide and normal walking speed, disabled combat, simulated target removal and excluded loading. This is a reference measurement. Sprinting can shorten it. Reconnaissance, combat, kit choices, detours and retries can extend it. A timed playtest with people is still needed to establish typical completion times.
+The campaign uses 18 different assignments per episode. Its length depends on how players handle each task. The route tests isolate movement, simulate selected enemy deaths and accelerate some interactions. They cannot establish a typical human completion time. The original hour-long target remains unverified.
 
 | Question | Verification |
 | --- | --- |
