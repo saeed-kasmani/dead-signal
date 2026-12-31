@@ -81,6 +81,14 @@ export function destination(s, K) {
   const task = K.TASKS + 3 * s[K.TASK_INDEX],
     kind = s[task],
     num = s[task + 2] - 1
+  if (kind === K.DISABLE) {
+    const b = K.CAMERAS + K.CAMERA_SIZE * s[K.TASK_INDEX]
+    return [s[b], s[b + 1] + 1]
+  }
+  if (kind === K.OFFICER) {
+    const a = K.ENEMIES + s[K.TASK_INDEX] * K.STRIDE
+    return [s[a], s[a + 2]]
+  }
   const point =
     kind === K.SCAN
       ? K.SUPPLY + num * 3
@@ -90,4 +98,57 @@ export function destination(s, K) {
           ? K.ENEMIES
           : K.ROOMS + num * 4
   return [s[point], s[point + (kind === K.COMMAND ? 2 : 1)]]
+}
+
+// Connect ground and upstairs navigation through the two landings. Use
+// real tread heights for the trail and the same collision slabs as gunfire.
+export function guideFor(s, K) {
+  const ground = navigatorFor(s, K)
+  const upper = s.slice()
+  let total = 0
+  const staircases = []
+  for (let i = 0; i < 4; i++) {
+    const m = K.ROOMS + 4 * i
+    staircases.push([s[m] - 5.5, s[m + 1]])
+    upper.set([s[m] - 5.6, s[m + 1], 1.25, 3, 1], K.COVER + 5 * total++)
+    for (let j = 23; j < K.UPPER_COUNT; j++) {
+      const b = K.UPPER + 6 * (K.UPPER_COUNT * i + j)
+      if (s[b + 4] > K.DECK + 0.3) continue
+      upper.set(s.subarray(b, b + 5), K.COVER + 5 * total++)
+    }
+  }
+  const high = navigatorFor(upper, { ...K, BOXES: total })
+  const top = (x, z, u, v) => high(x, z, u, v).map(([a, b]) => [a, b, K.DECK])
+  const near = (x, z) => staircases.find(([u, v]) => Math.abs(x - u - 5.5) < 7.2 && Math.abs(z - v) < 5.2)
+  return (x, z, u, v, goalHigh = false) => {
+    const start = near(x, z),
+      finish = goalHigh ? near(u, v) : null
+    const above = start && s[K.EYE] + s[K.LOWER] > K.DECK + 1.36
+    const onSteps = start && Math.abs(x - start[0]) < 1.14 && Math.abs(z - start[1]) <= 3.12
+    const path = []
+    function flight([cx, cz], up, mid) {
+      const steps = []
+      for (let j = 0; j <= 16; j++) {
+        const p = 4 - j * 0.5
+        if (mid && (up ? cz + p >= z : cz + p <= z)) continue
+        steps.push([cx, cz + p, Math.min(K.DECK, Math.max(0, (3 - p) * 0.75))])
+      }
+      path.push(...(up ? steps : steps.reverse()))
+      x = cx
+      z = cz + (up ? -4 : 4)
+    }
+    if (above && start === finish && !onSteps) return top(x, z, u, v)
+    if (start && (onSteps || above)) {
+      if (!onSteps) path.push(...top(x, z, start[0], start[1] - 4))
+      const up = start === finish
+      flight(start, up, onSteps)
+      if (up) return path.concat(top(x, z, u, v))
+    }
+    if (finish) {
+      path.push(...ground(x, z, finish[0], finish[1] + 4))
+      flight(finish, true, false)
+      return path.concat(top(x, z, u, v))
+    }
+    return path.concat(ground(x, z, u, v))
+  }
 }

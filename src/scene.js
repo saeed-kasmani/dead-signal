@@ -1,3 +1,4 @@
+import { security } from './security.js'
 import { trail } from './trail.js'
 import { landscape } from './landscape.js'
 import { locations } from './catalog.js'
@@ -671,10 +672,12 @@ export function createScene(canvas, s) {
     }
     if (s[K.IMPACT] < 84) burst(p, s[K.RESULT] === 3)
   }
+  const cameras = campaign ? security(scene, s, { group, box, cyl, flat, glow }) : null
   let guide, routeInfo
   function draw(dt, yaw, pitch, cfg) {
-    if (s[K.TASK_COUNT]) guide ??= trail(scene, s, { box, group, flat, decal, label, glow })
+    if (s[K.TASK_COUNT] && !cfg.preview) guide ??= trail(scene, s, { box, group, flat, decal, label, glow })
     routeInfo = guide?.()
+    cameras?.()
     const time = s[K.ELAPSED]
     camera.position.set(s[K.PX], s[K.EYE], s[K.PZ])
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')

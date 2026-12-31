@@ -503,7 +503,7 @@ console.log('Eight spawns per map, team damage protection, K/D/A, assist expiry 
 
 // Touch targeting uses the same visibility and hit volumes as a real shot.
 reset()
-s.fill(0, K.ENEMIES, K.BOLTS)
+s.fill(0, K.ENEMIES, K.ENEMIES + K.SLOTS * K.STRIDE)
 s.set([0, 1.53, 6, 72, K.SOLDIER, 0, 0.35, 1, 72, 0], K.ENEMIES)
 const beforeSight = s.slice()
 step(3)

@@ -1,0 +1,53 @@
+namespace arena;
+
+// Stair runs have a six meter horizontal span and twenty 225 mm rises.
+// Ground navigation treats the stairwell as a wall. Players can enter it
+// from the south on the ground floor or the north on the upper floor.
+priv fn stair_height(s: [f64], x: f64, z: f64, foot: f64) -> f64 {
+    if s[TASK_COUNT] == 0.0 { return 0.0 }
+    for i in 0..4u64 {
+        let m = ROOMS+4*i
+        let u = x-s[m]
+        let v = z-s[m+1]
+        if sq(u) >= sq(7.2) || sq(v) >= sq(5.2) { continue }
+        if u < -4.4 && sq(v) <= 9.0 { return (3.0-v)*0.75 }
+        if foot > DECK-0.35 { return DECK }
+    }
+    0.0
+}
+
+priv fn can_step(s: [f64], x: f64, z: f64, foot: f64) -> bool {
+    if inside(s,x,foot,z,0.38) { return false }
+    if s[TASK_COUNT] == 0.0 { return true }
+    let level = stair_height(s,x,z,foot)
+    if level > foot+0.23 || (foot > 2.0 && level < foot-0.4) { return false }
+    for i in 0..4u64 {
+        let m = ROOMS+4*i
+        let u = x-s[m]
+        let v = z-s[m+1]
+        if sq(u) > sq(8.0) || sq(v) > sq(6.0) { continue }
+        if u > -7.2 && u < -4.4 && sq(v) < 9.0 && (u < -6.4 || (v < 0.0 && foot < 1.9)) { return false }
+        if sq(u+4.4)<sq(0.39) && sq(v)<sq(3.34) { return false }
+        if foot < DECK-0.35 { continue }
+        if sq(u)>sq(6.4) || sq(v)>sq(4.4) { return false }
+        for j in 35..UPPER_COUNT {
+            let b = UPPER+6*(i*UPPER_COUNT+j)
+            if foot < s[b+5] && sq(x-s[b])<sq(s[b+2]+0.38) && sq(z-s[b+1])<sq(s[b+3]+0.38) { return false }
+        }
+    }
+    true
+}
+
+priv fn high_hit(s: [f64], x: f64, y: f64, z: f64) -> bool {
+    if s[TASK_COUNT] == 0.0 { return false }
+    for i in 0..4u64 {
+        let m = ROOMS+4*i
+        if sq(x-s[m])>sq(7.4) || sq(z-s[m+1])>sq(5.4) { continue }
+        if y>=8.55 && y<=8.84 { return true }
+        for j in 0..UPPER_COUNT {
+            let b = UPPER+6*(i*UPPER_COUNT+j)
+            if y>=s[b+4]-0.05 && y<=s[b+5]+0.05 && sq(x-s[b])<sq(s[b+2]+0.05) && sq(z-s[b+1])<sq(s[b+3]+0.05) { return true }
+        }
+    }
+    false
+}

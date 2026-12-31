@@ -22,7 +22,7 @@ export function shelter(weather, s) {
       shader.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
         `
-      if (particle.y < 4.65) {
+      if (particle.y < ${s[K.TASK_COUNT] ? 8.84 : 4.65}) {
         for(int i=0;i<4;i++){
           if(all(lessThan(abs(particle.xz-roofs[i].xy),roofs[i].zw))) discard;
         }
@@ -172,7 +172,7 @@ export function district(scene, s, api) {
       const z = (s[b] - s[m]) * s[m + 3] + (s[b + 1] - s[m + 1]) * s[m + 2]
       const w = s[b + (s[m + 3] ? 3 : 2)] * 2,
         d = s[b + (s[m + 3] ? 2 : 3)] * 2
-      const bottom = j === 9 ? 4.35 : j > 9 ? 3.4 : 0
+      const bottom = j === 9 ? (s[K.TASK_COUNT] ? 8.55 : 4.35) : j > 9 ? 3.4 : 0
       const h = s[b + 4] - bottom
       if (j === 7 || j === 8) {
         const unit = group(o, x, 0, z)
@@ -268,13 +268,14 @@ export function district(scene, s, api) {
     }
     for (let z of [-1.26, 1.26]) box(o, trim, 7, 1.7, z, 0.52, 3.4, 0.13)
     box(o, trim, 7, 3.4, 0, 0.55, 0.17, 2.69)
-    for (let x of [-6, -3, 0, 3, 6]) box(o, dark, x, 4.13, 0, 0.16, 0.39, 9.7)
-    for (let z of [-3.65, -3.3, 3.56]) {
-      for (let y of [3.62, 3.84])
-        cyl(o, y > 3.7 ? steel : paintwork, 0, y, z, 0.082, 13.62).rotation.z = pi / 2
-      for (let x of [-5.5, -2.6, 2.6, 5.5]) box(o, iron, x, 3.94, z, 0.08, 0.89, 0.23)
-    }
-    for (let x of [-4.75, 0, 4.75]) {
+    if (!s[K.TASK_COUNT]) for (let x of [-6, -3, 0, 3, 6]) box(o, dark, x, 4.13, 0, 0.16, 0.39, 9.7)
+    if (!s[K.TASK_COUNT])
+      for (let z of [-3.65, -3.3, 3.56]) {
+        for (let y of [3.62, 3.84])
+          cyl(o, y > 3.7 ? steel : paintwork, 0, y, z, 0.082, 13.62).rotation.z = pi / 2
+        for (let x of [-5.5, -2.6, 2.6, 5.5]) box(o, iron, x, 3.94, z, 0.08, 0.89, 0.23)
+      }
+    for (let x of s[K.TASK_COUNT] ? [0, 4.75] : [-4.75, 0, 4.75]) {
       box(o, trim, x, 3.86, 0, 0.56, 0.13, 2.8)
       for (let k of [-1, 1]) box(o, warm ? amber : bulb, x + 0.142 * k, 3.776, 0, 0.091, 0.051, 2.64)
       glow(o, x, 3.65, 0, hue, 3.15, 0.47)
@@ -298,6 +299,52 @@ export function district(scene, s, api) {
       }
       for (let n = 0; n < 7; n++)
         box(inside, brass, 2.23 + n * 0.43, 0.047, -3.91, 0.2, 0.005, 0.44).rotation.y = -0.5
+    }
+    if (s[K.TASK_COUNT]) {
+      for (let j = 0; j < K.UPPER_COUNT; j++) {
+        const b = K.UPPER + 6 * (i * K.UPPER_COUNT + j)
+        const u = s[b] - s[m],
+          v = s[b + 1] - s[m + 1],
+          lo = s[b + 4],
+          hi = s[b + 5]
+        const stair = j >= 3 && j < 23
+        const material = j < 3 ? deck : stair ? trim : j >= 35 ? iron : panels
+        if (j !== 37) box(o, material, u, (lo + hi) * 0.5, v, s[b + 2] * 2, hi - lo, s[b + 3] * 2)
+        if (stair) {
+          box(o, steel, u, hi + 0.006, v, 2.38, 0.024, 0.29)
+          box(o, brass, u, hi + 0.021, v + 0.12, 2.37, 0.016, 0.042)
+          if (j % 3 === 0) box(o, iron, -4.39, hi + 0.44, v, 0.067, 0.9, 0.067)
+        }
+      }
+      box(o, brass, -4.39, 3.23, 0, 0.09, 0.09, 7.5).rotation.x = 0.6435
+      for (let k = 0; k < 6; k++) box(o, iron, -4.4, 4.94, k - 2.5, 0.06, 0.94, 0.06)
+      box(o, brass, -4.4, 5.4, 0, 0.1, 0.1, 6.06)
+      decal(o, label('↑  2F', '#133d46', '#b9fff1', 174), -5.58, 6.65, -4.77, 2.12, 0.98)
+      decal(o, label('STAIRS  ‹', '#133d46', '#b9fff1', 128), -3.05, 2.23, -4.78, 2.53, 0.69)
+      for (const side of [-1, 1]) {
+        const f = group(o)
+        if (side < 0) f.rotation.y = pi
+        for (let y of [5.35, 7.13, 8.46]) box(f, trim, 0, y, 5, 14.58, 0.125, 0.64)
+        for (let u of [-5.62, -0.82, 0.82, 5.62]) box(f, steel, u, 6.22, 5, 0.13, 1.83, 0.53)
+        box(f, paintwork, 0, 7.86, 5.2, 14.5, 0.64, 0.09)
+        decal(f, title, 0, 7.86, 5.27, 3.42, 0.64)
+        box(f, trim, 2.55, 8.21, 0, 0.67, 0.14, 3.65)
+        box(f, bulb, 2.55, 8.12, 0, 0.42, 0.06, 3.55)
+      }
+      for (const x of [1, 2.5]) {
+        box(o, trim, x, 5.92, 1.92, 0.92, 0.62, 0.12)
+        decal(o, display, x, 5.92, 2, 0.78, 0.48)
+      }
+      for (let y of [5, 5.33, 5.66, 5.99, 6.32]) box(o, steel, 4.1, y, -1.25, 0.08, 0.08, 2.82)
+      if ([1, 7, 8].includes(s[K.MAP_ID])) {
+        for (const dir of [-1, 1])
+          box(o, ice ? 0xe0ebef : 0xa15336, 0, 9.66, dir * 2.77, 15.15, 0.21, 5.95).rotation.x = dir * 0.3
+      } else {
+        box(o, trim, 3, 9.24, -2, 3.4, 0.9, 2.04)
+        cyl(o, steel, 5.7, 10.8, -2, 0.061, 4.7)
+        cyl(o, amber, 5.7, 13.21, -2, 0.08, 0.19)
+      }
+      continue
     }
     for (let z of [-4.7, 4.7]) box(o, trim, -7, 4.87, z, 0.24, 0.38, 1)
     if (i === 1 || i === 3) {
@@ -342,12 +389,13 @@ export function district(scene, s, api) {
       const at = rooms[nearest].position
       const strength = 1 - T.MathUtils.smoothstep(d, 3, 16)
       roofLight.position.copy(at)
-      roofLight.position.y = 3.69
+      const rise = s[K.TASK_COUNT] && camera.position.y > 4.3 ? K.DECK : 0
+      roofLight.position.y = 3.69 + rise
       roofLight.target.position.copy(at)
       roofLight.color.set(desert || nearest % 2 ? 0xffc78f : 0xd8ebff)
       roofLight.intensity = 52 * strength
       fill.position.copy(at)
-      fill.position.y = 2.68
+      fill.position.y = 2.68 + rise
       fill.position.x += s[K.ROOMS + nearest * 4 + 2] * 3
       fill.position.z -= s[K.ROOMS + nearest * 4 + 3] * 3
       fill.intensity = 11 * strength

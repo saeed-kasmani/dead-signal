@@ -1,0 +1,68 @@
+namespace arena;
+
+// A mark is a timed report of one observed position. It never tracks a
+// moving contact after the squad loses sight of them.
+priv fn mark_contact(mut s: [f64], a: u64, seconds: f64) {
+    let k = MARKS+3*((a-ENEMIES)/STRIDE)
+    s[k] = larger(s[k],seconds)
+    s[k+1] = s[a]
+    s[k+2] = s[a+2]
+}
+
+priv fn field_tools(mut s: [f64]) {
+    for i in 0..SLOTS {
+        let k = MARKS+3*i
+        s[k] = if s[ENEMIES+i*STRIDE+3] <= 0.0 { 0.0 } else { tick(s[k]) }
+    }
+    let coop = s[ONLINE] == 2.0
+    let count = if coop { MAX_PLAYERS } else { 1u64 }
+    if coop { s[PLAYERS+GEAR] = s[GEAR] }
+    for i in 0..count {
+        let p = if coop { player(i) } else { 0u64 }
+        let tool = s[p+GEAR]
+        s[p+GEAR] = 0.0
+        s[RECHARGE+i] = tick(s[RECHARGE+i])
+        if s[p+HP] <= 0.0 || (coop && s[p+ACTIVE] == 0.0) || s[RECHARGE+i] > 0.0 { continue }
+        if tool == 1.0 {
+            for j in 0..SLOTS {
+                let a = ENEMIES+j*STRIDE
+                if s[a+3] > 0.0 && dist(s[a],s[a+2],s[p+PX],s[p+PZ]) <= 26.0 { mark_contact(mut s,a,7.0) }
+            }
+            s[RECHARGE+i] = 28.0
+        } else if tool == 2.0 {
+            for j in 0..4u64 {
+                let b = CAMERAS+j*CAMERA_SIZE
+                if dist(s[b],s[b+1],s[p+PX],s[p+PZ]) < 35.0 {
+                    s[b+9] = 18.0
+                    s[b+3] = 0.0
+                }
+            }
+            s[RECHARGE+i] = 32.0
+        } else if tool == 3.0 {
+            for j in 0..count {
+                let q = if coop { player(j) } else { 0u64 }
+                if s[q+HP] <= 0.0 || (coop && s[q+ACTIVE] == 0.0) || dist(s[q+PX],s[q+PZ],s[p+PX],s[p+PZ]) > 9.0 { continue }
+                s[q+HP] = smaller(100.0,s[q+HP]+38.0)
+                if coop { focus(mut s,j,false) }
+                restock(mut s,0.5)
+                if coop { focus(mut s,j,true) }
+            }
+            if coop { focus(mut s,0,false) }
+            s[RECHARGE+i] = 45.0
+        }
+    }
+    s[GEAR] = 0.0
+}
+
+// Damage only the panel at the actual first solid impact. Opening the
+// side entrance changes both line of sight and ground movement.
+priv fn strike_panel(mut s: [f64], x: f64, y: f64, z: f64, damage: f64) {
+    if y < 0.0 || y > 3.401 { return }
+    for i in 0..4u64 {
+        let b = COVER+i*5
+        if s[BOARDS+i] <= 0.0 || sq(x-s[b]) > sq(s[b+2]+0.001) || sq(z-s[b+1]) > sq(s[b+3]+0.001) { continue }
+        s[BOARDS+i] = larger(0.0,s[BOARDS+i]-damage)
+        if s[BOARDS+i] == 0.0 { cover(mut s,i,500.0,500.0,0.0,0.0,0.0) }
+        return
+    }
+}

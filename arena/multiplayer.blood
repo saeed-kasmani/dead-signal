@@ -50,7 +50,9 @@ priv fn deploy_player(mut s: [f64], id: u64) {
         if s[TASK_COUNT] > 0.0 && s[TASK_INDEX] > 0.0 {
             let i = s[TASK_INDEX].to_u64()-1
             let kind = s[TASKS+3*i]
-            let point = if kind == SCAN || kind == COMMAND { SUPPLY+3*facility(s,i,true) } else { ROOMS+4*facility(s,i,false) }
+            let rally = kind == COMMAND || kind == OFFICER || kind == DISABLE
+            let n = if rally { s[CAMERAS+i*CAMERA_SIZE+10].to_u64() } else { s[TASKS+3*i+2].to_u64()-1 }
+            let point = if kind == SCAN || rally { SUPPLY+3*n } else { ROOMS+4*n }
             s[p+PX] = s[point]
             s[p+PZ] = s[point+1]+id.to_f64()*0.65-0.95
         }

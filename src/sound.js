@@ -75,6 +75,13 @@ export function audio(cfg) {
       play(3000, 390, 0.09, volume * 0.19, 0.016, 'noise', side)
       play(99, 44, 0.15, volume * 0.17, 0.009, 'sine', side)
     },
+    breach() {
+      play(1760, 86, 0.45, 0.52, 0, 'noise')
+      for (let i = 0; i < 5; i++) play(3200, 160, 0.16, 0.16, 0.04 + i * 0.05, 'noise')
+    },
+    alarm() {
+      for (let i = 0; i < 3; i++) play(520, 1040, 0.43, 0.15, i * 0.57, 'sawtooth')
+    },
     click() {
       play(740, 380, 0.07, 0.14)
     },

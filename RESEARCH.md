@@ -1,6 +1,8 @@
 # FPS research and design decisions for Dead Signal
 
-## What the player does
+See [Tactical design research](docs/TACTICS.md) for the campaign and the [player guide](docs/PLAYING.md) for all modes.
+
+## What the player does in survival
 
 The recurring decision is whether to stay exposed for a faster kill or leave the firing lane to dodge, reload, or collect supplies. The player has a precise weapon. Riflemen fire fast bursts and drones fire slower, visible projectiles. This asymmetry gives players a reason to keep moving even when their aim is good. Five progressively harder waves turn the same arena into a short, replayable single-player encounter.
 
@@ -11,8 +13,8 @@ The references below inform the design. The timings, health values, wave composi
 | Format | Main design problem | Decision for this project |
 | --- | --- | --- |
 | Single-player arena | Keep space, equipment and threat selection interesting across repeated encounters | Three compact maps, mixed enemy roles, five weapons, limited recovery and a final command drone |
-| Linear campaign | Teach mechanics through authored spaces, story, checkpoints and escalating objectives | Keep progression within the five waves so a browser session has a complete ending |
-| Competitive or cooperative multiplayer | Coordinate multiple players, synchronization, latency, fairness and session hosting | Keep the simulation local so a downloaded file can run offline |
+| Linear campaign | Teach mechanics through authored spaces, story, checkpoints and escalating objectives | Link 18 stages with checkpoints and unlock the next series after five episodes |
+| Competitive or cooperative multiplayer | Coordinate multiple players, synchronization, latency, fairness and session hosting | The room host runs the simulation for friends over WebRTC. Solo play works offline |
 
 Epic's [first-person template and Arena Shooter variant](https://dev.epicgames.com/documentation/unreal-engine/first-person-template-in-unreal-engine) provide a useful inventory of FPS systems, including a controllable character, weapons, pickups, enemies and UI. The [Game Developer discussion of push-forward combat](https://www.gamedeveloper.com/design/see-i-doom-i-devs-break-down-its-push-forward-combat-design-at-gdc-2018) describes how the placement and availability of resources can motivate aggressive movement. Dead Signal places supply caches around the edges and allows only limited recovery after a wave.
 

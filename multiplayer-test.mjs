@@ -255,11 +255,18 @@ async function deathmatch() {
 }
 async function cooperativeCampaign() {
   const host = await open(url)
+  await host.evaluate(() =>
+    localStorage.setItem(
+      'dead-signal.campaign.v1',
+      JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7, 8, 33, 34, 35, 36, 37, 38]),
+    ),
+  )
+  await host.reload()
   await host.click('#campaign')
   await host.click('[data-series="3"]')
   await host.click('#hostEpisode')
   assert.equal(await host.inputValue('#rules'), '4')
-  assert.equal(await host.inputValue('#roomEpisode'), '9')
+  assert.equal(await host.inputValue('#roomEpisode'), '15')
   await host.click('#connect')
   await host.waitForSelector('#invite')
   const guest = await open(await host.inputValue('#invite'))
@@ -268,10 +275,13 @@ async function cooperativeCampaign() {
   await guest.waitForFunction(() =>
     document.querySelector('#objective').textContent.includes('Customs Check'),
   )
+  await guest.selectOption('#roomKit', '2')
   await shot(host, 'campaign-host')
   await host.click('#startMatch')
   const squad = [host, guest]
   await Promise.all(squad.map((p) => saw(p, 'EP 01  /  CUSTOMS CHECK')))
+  await guest.keyboard.press('g')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.RECHARGE + 1] > 28)))
   await shot(guest, 'campaign-guest')
   const step = async (index) =>
     Promise.all(squad.map((p) => p.waitForFunction((index) => state[K.TASK_INDEX] === index, index)))
@@ -298,6 +308,46 @@ async function cooperativeCampaign() {
   await host.waitForTimeout(400)
   assert.equal(await host.evaluate(() => state[K.END]), 0)
   await move(1, K.EXIT_X)
+  await Promise.all(
+    squad.map((p) => p.waitForFunction(() => state[K.STAGE] === 1 && state[K.TASK_INDEX] === 0)),
+  )
+  assert.equal(await host.evaluate(() => localStorage.getItem('dead-signal.squad.v21.15')), '1')
+  // Save a specific room state, lose the stage and reload it in the lobby.
+  await host.evaluate(() => {
+    state[K.CAMERAS + 2] = 0
+    state[K.RECHARGE + 1] = 27
+    state[K.PLAYERS + K.MAG] = 19
+    state[K.PLAYERS + K.PLAYER_SIZE + K.MAG] = 21
+  })
+  await host.keyboard.press('p')
+  await host.click('#saveRun')
+  assert.match(await host.textContent('#saveRun'), /saved/i)
+  await host.click('#deploy')
+  await host.evaluate(() => {
+    for (let i = 0; i < 2; i++) state[K.PLAYERS + i * K.PLAYER_SIZE + K.HP] = 0
+  })
+  await Promise.all(squad.map((p) => p.waitForSelector('#rooms[open]')))
+  await host.click('#startMatch')
+  await Promise.all(
+    squad.map((p, i) =>
+      p.waitForFunction(
+        (m) =>
+          state[K.STAGE] === 1 &&
+          state[K.MAG] === m &&
+          state[K.RECHARGE + 1] > 15 &&
+          state[K.HP] > 0 &&
+          state[K.CAMERAS + 2] === 0,
+        i ? 21 : 19,
+      ),
+    ),
+  )
+  // Simulate completing the intervening stages, then extract as a team.
+  await host.evaluate(() => {
+    state[K.STAGE] = K.STAGES - 1
+    state[K.TASK_INDEX] = 3
+  })
+  await move(0, K.EXIT_X)
+  await move(1, K.EXIT_X)
   for (const p of squad) {
     await p.waitForSelector('#rooms[open]')
     await p.waitForFunction(() =>
@@ -305,7 +355,7 @@ async function cooperativeCampaign() {
     )
     assert.match(await p.innerText('#objective'), /Blind Channel/)
   }
-  assert.equal(await host.inputValue('#roomEpisode'), '10')
+  assert.equal(await host.inputValue('#roomEpisode'), '16')
   await host.click('#startMatch')
   await Promise.all(squad.map((p) => saw(p, 'EP 02  /  BLIND CHANNEL')))
   await host.evaluate(() => {
@@ -315,7 +365,7 @@ async function cooperativeCampaign() {
     await p.waitForSelector('#rooms[open]')
     assert.deepEqual(
       await p.evaluate(() => JSON.parse(localStorage.getItem('dead-signal.campaign.v1'))),
-      [9],
+      p === host ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 33, 34, 35, 36, 37, 38, 9] : [9],
     )
   }
   await host.click('#backRoom')
@@ -323,8 +373,12 @@ async function cooperativeCampaign() {
     await p.goto(url)
     await p.reload()
     await p.click('#campaign')
+    if (p === guest) {
+      assert.ok(await p.isDisabled('[data-series="3"]'))
+      continue
+    }
     await p.click('[data-series="3"]')
-    assert.equal(await p.getAttribute('[data-episode="10"]', 'aria-pressed'), 'true')
+    assert.equal(await p.getAttribute('[data-episode="16"]', 'aria-pressed'), 'true')
   }
   assert.deepEqual(errors, [])
   console.log(

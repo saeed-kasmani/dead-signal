@@ -39,7 +39,7 @@ export function landscape(scene, s, sun, hemi, api) {
   hemi.intensity = city ? 1.3 : 1.08
   sun.color.set(sunlight)
   sun.intensity = intensity
-  sun.position.set(route % 2 ? 18 : -18, 10 + route * 4, -11)
+  sun.position.set(route % 2 ? 18 : -18, 10 + (route % 4) * 4, -11)
   const deck = floor.clone()
   deck.color.set(jungle ? 0x677156 : city ? 0x424d67 : forge ? 0x686059 : 0x82919a)
   const ground = ridge ? winter : mesa ? dust : id === 0 ? floor : deck
@@ -84,7 +84,7 @@ export function landscape(scene, s, sun, hemi, api) {
     '#f3dfa9',
     130,
   )
-  for (let i = 0; i < K.YARD; i++) {
+  for (let i = 0; i < (long ? 0 : K.YARD); i++) {
     const a = K.COVER + i * 5,
       h = s[a + 4],
       w = 2 * Math.max(s[a + 2], s[a + 3]),

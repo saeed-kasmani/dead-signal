@@ -1846,3 +1846,104 @@ body > #scoreboard {
     height: 40px;
   }
 }
+#kitLine,
+#phaseLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 15px var(--ui);
+  margin-top: 8px;
+}
+#kitLine select,
+#phaseLine select {
+  color: #ddfffa;
+  background: #192c32;
+  border: 1px solid #7ab7b7;
+  font: inherit;
+  padding: 4px 6px;
+  margin-left: 4px;
+}
+#briefing #freshRun {
+  font-size: 14px;
+  height: 26px;
+  margin-top: 4px;
+}
+#saveRun {
+  color: #93f2de;
+}
+
+#kitTip {
+  color: #94eada;
+  font-size: 13px;
+}
+#seriesList button:disabled {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+  cursor: default;
+}
+#kitLine label {
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #briefing {
+    --gap: 5px;
+    padding: 6px 12px;
+  }
+  #briefing #seriesList {
+    padding-bottom: 2px;
+  }
+  #seriesList button {
+    height: 48px;
+    padding: 5px 10px;
+  }
+  #missionDetails {
+    padding: 5px 9px;
+  }
+  #phaseLine,
+  #kitLine {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+  #phaseLine select,
+  #kitLine select {
+    padding: 2px 5px;
+  }
+  #objectives {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  #episodeList button {
+    height: clamp(29px, 7.8vh, 36px);
+  }
+  #episodeList {
+    gap: 3px;
+    align-content: start;
+  }
+  #briefing #freshRun {
+    height: 23px;
+  }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  #seriesGoal {
+    display: none;
+  }
+  #missionGrid {
+    margin-top: 4px;
+    margin-bottom: 3px;
+  }
+  #briefing #seriesList button {
+    height: 40px;
+    font-size: 15px;
+    gap: 0;
+  }
+  #briefing #seriesList span {
+    font-size: 9px;
+  }
+  #briefing .missionBar:last-child {
+    position: static;
+  }
+}
+#menu.sub footer {
+  display: none;
+}

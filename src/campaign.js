@@ -1,8 +1,9 @@
-import { series, episodes, describe } from './missions.js'
+import { checkpoint, clearRun } from './checkpoints.js'
+import { series, episodes, describe, phase } from './missions.js'
 import { locations as maps, guns } from './catalog.js'
-import relay from '../assets/map-0.webp'
-import ruins from '../assets/map-1.webp'
-import frost from '../assets/map-2.webp'
+import relay from '../assets/region-0.webp'
+import ruins from '../assets/region-1.webp'
+import frost from '../assets/region-2.webp'
 import port from '../assets/map-3.webp'
 import works from '../assets/map-4.webp'
 import canopy from '../assets/map-5.webp'
@@ -19,34 +20,59 @@ export function campaign(cfg, launch, host) {
   const completed = new Set()
   try {
     for (const id of JSON.parse(localStorage.getItem(key)) || []) {
-      if (Number.isInteger(id) && episodes[id]) completed.add(id)
+      const current = episodes.findIndex((ep) => ep.saveId === id)
+      if (current >= 0) completed.add(current)
     }
   } catch {}
   let chosen = 0
-  const available = (id) => episodes[id].index === 0 || completed.has(id - 1) || completed.has(id)
+  const unlocked = (map) => episodes.every((ep, id) => ep.map >= map || completed.has(id))
+  const available = (id) =>
+    !!episodes[id] &&
+    unlocked(episodes[id].map) &&
+    (completed.has(id) ||
+      episodes.every((ep, i) => ep.map !== episodes[id].map || i >= id || completed.has(i)))
   function first(map) {
     const id = episodes.findIndex((ep, i) => ep.map === map && !completed.has(i))
     return id < 0 ? episodes.findIndex((ep) => ep.map === map) : id
   }
   function select(id) {
     chosen = id
-    const episode = episodes[id]
+    const data = checkpoint(id)
+    const episode = phase(episodes[id], data?.stage ?? 0)
+    $('missionLevel').value = data?.rows[0][STATE_OFFSETS.LEVEL] ?? cfg.level
+    $('phaseStatus').textContent = 'Stage ' + (episode.stage + 1) + ' / ' + STATE_OFFSETS.STAGES
+    $('freshRun').hidden = !data
+    $('freshRun').textContent = 'Start over'
+    $('freshRun').onclick = () => {
+      if ($('freshRun').textContent === 'Start over') {
+        $('freshRun').textContent = 'Confirm restart'
+        return
+      }
+      clearRun(id, false)
+      select(id)
+    }
     const map = episode.map
-    $('seriesGoal').textContent = series[map].goal
+    $('seriesGoal').textContent =
+      series[map].goal + '  ' + episode.chapter + '  /  ' + STATE_OFFSETS.STAGES + ' stages'
     $('seriesMap').textContent = maps[map].name
     $('campaignTotal').textContent = completed.size + ' / ' + episodes.length + ' complete'
     $('seriesList').replaceChildren()
     series.forEach((group, i) => {
       const button = document.createElement('button')
       button.dataset.series = i
+      button.disabled = !unlocked(i)
+      if (button.disabled) button.title = 'Complete ' + series[i - 1].name + ' first'
       button.style.backgroundImage = 'linear-gradient(90deg,#060b10ef,#10192266),url(' + art[i] + ')'
       button.setAttribute('aria-pressed', i === map)
       const progress = episodes.filter((ep, j) => ep.map === i && completed.has(j)).length
       button.innerHTML =
         '<span>Series 0' + (i + 1) + ' · ' + progress + '/' + group.episodes.length + '</span>' + group.name
+      if (button.disabled) button.querySelector('span').textContent = 'Locked · Series 0' + (i + 1)
       button.onclick = () => select(first(i))
       $('seriesList').append(button)
     })
+    $('nextSeries').disabled = map === series.length - 1 || !unlocked(map + 1)
+    $('prevSeries').disabled = map === 0
     $('seriesList').children[map]?.scrollIntoView({ block: 'nearest', inline: 'center' })
     $('episodeList').replaceChildren()
     episodes.forEach((ep, i) => {
@@ -71,20 +97,40 @@ export function campaign(cfg, launch, host) {
     $('hostEpisode').disabled = $('startEpisode').disabled = !available(id)
     $('startEpisode').textContent = !available(id)
       ? 'Finish episode 0' + episode.index
-      : completed.has(id)
-        ? 'Replay episode'
-        : 'Start episode'
+      : data
+        ? 'Continue game'
+        : completed.has(id)
+          ? 'Replay episode'
+          : 'Start episode'
     $('missionWeapon').textContent = guns[cfg.gun].name + ' / ' + episode.guards + ' guards'
   }
-  function open(id = episodes.findIndex((_, i) => !completed.has(i))) {
-    select(id < 0 ? 0 : id)
+  $('missionLevel').onchange = () => {
+    $('level').value = $('missionLevel').value
+    $('level').dispatchEvent(new Event('input'))
+  }
+  function open(id) {
+    if (id === undefined) {
+      try {
+        const last = Number(localStorage.getItem('dead-signal.last.v21'))
+        if (episodes[last] && checkpoint(last)) id = last
+      } catch {}
+      id ??= episodes.findIndex((_, i) => !completed.has(i))
+    }
+    select(
+      id >= 0 && available(id)
+        ? id
+        : Math.max(
+            0,
+            episodes.findIndex((_, i) => available(i) && !completed.has(i)),
+          ),
+    )
     dialog.showModal()
     $('seriesList').children[episodes[chosen].map].scrollIntoView({ block: 'nearest', inline: 'center' })
   }
   function complete(episode) {
-    completed.add(episodes.indexOf(episode))
+    completed.add(episode.id)
     try {
-      localStorage.setItem(key, JSON.stringify([...completed]))
+      localStorage.setItem(key, JSON.stringify([...completed].map((i) => episodes[i].saveId)))
     } catch {
       return 'Progress saved for this session only.'
     }
@@ -100,11 +146,14 @@ export function campaign(cfg, launch, host) {
   $('startEpisode').onclick = () => {
     if (!available(chosen)) return
     dialog.close()
-    launch(episodes[chosen])
+    const data = checkpoint(chosen)
+    if (data) data.rows[0][STATE_OFFSETS.LEVEL] = +$('missionLevel').value
+    launch(phase(episodes[chosen], data?.stage ?? 0), data)
   }
   $('hostEpisode').onclick = () => {
     if (!available(chosen)) return
     dialog.close()
+    $('missionLevel').onchange()
     host(chosen)
   }
   return { open, complete, dialog, available }

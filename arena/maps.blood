@@ -77,14 +77,20 @@ priv fn district(mut s: [f64]) {
         structure_box(mut s,i,roof+1,0.0,5.0,1.44,0.2,4.35)
         structure_box(mut s,i,roof+2,0.0,-5.0,1.44,0.2,4.35)
         structure_box(mut s,i,roof+3,7.0,0.0,0.2,1.2,4.35)
-        if s[TASK_COUNT] > 0.0 { continue }
+        if s[TASK_COUNT] > 0.0 {
+            structure_box(mut s,i,i,7.0,0.0,0.12,1.2,3.4)
+            s[BOARDS+i] = 64.0
+            // The original roof record remains the footprint for weather and drones.
+            s[COVER+roof*5+4] = 8.84
+            continue
+        }
         structure_box(mut s,i,48+i*2,17.0,-0.8,1.45,1.7,2.44)
         structure_box(mut s,i,49+i*2,-14.5,4.0,1.65,0.57,1.22)
     }
 }
 
-priv fn ceiling(i: u64) -> f64 {
-    if i < BOXES { 0.0 } else if (i-BOXES)%4 == 0 { 4.35 } else { 3.4 }
+priv fn ceiling(s: [f64], i: u64) -> f64 {
+    if i < BOXES { 0.0 } else if (i-BOXES)%4 == 0 { if s[TASK_COUNT] > 0.0 { 8.55 } else { 4.35 } } else { 3.4 }
 }
 
 priv fn indoors(s: [f64], x: f64, z: f64) -> bool {
@@ -204,102 +210,3 @@ priv fn campaign_yard(mut s: [f64]) {
 
 priv fn bound_x(s: [f64]) -> f64 { if s[TASK_COUNT] > 0.0 { LONG_X } else { LIMIT } }
 priv fn bound_z(s: [f64]) -> f64 { if s[TASK_COUNT] > 0.0 { LONG_Z } else { LIMIT } }
-
-// Assign each objective to a different district. Fill unused facilities
-// with the remaining IDs, preserving all four working interiors and caches.
-priv fn facility(s: [f64], sector: u64, cache: bool) -> u64 {
-    let order: [u64; 4] = [0u64,1u64,2u64,3u64]
-    for i in 0..s[TASK_COUNT].to_u64() {
-        let task = TASKS+3*i
-        if s[task] == COMMAND || s[task] == EXTRACT || (s[task] == SCAN) != cache { continue }
-        let number = s[task+2].to_u64()-1
-        for j in 0..4u64 {
-            if order[j] == number {
-                order[j] = order[i]
-                order[i] = number
-                break
-            }
-        }
-    }
-    order[sector]
-}
-
-priv fn itinerary(mut s: [f64]) {
-    let seed = s[MAP_ID].to_u64()+s[ROUTE].to_u64()
-    let gate = s[TASKS+3*(s[TASK_COUNT].to_u64()-1)+2]
-    s[EXIT_X] = (gate-2.5)*7.0
-    s[EXIT_Z] = -113.0
-    for i in 0..4u64 {
-        let z = 90.0-60.0*i.to_f64()
-        let side = if (seed+i+seed/3*i)%2 == 0 { 1.0 } else { -1.0 }
-        let shift = ((seed+i*2)%3).to_f64()*4.0-4.0
-        let m = ROOMS+4*facility(s,i,false)
-        s[m] = side*16.0
-        s[m+1] = z+shift
-        s[m+2] = 1.0
-        s[m+3] = 0.0
-        let p = SUPPLY+3*facility(s,i,true)
-        s[p] = -side*11.0
-        s[p+1] = z-shift
-        cover(mut s,48+2*i,side*7.0,z+8.0,1.45,1.7,2.44)
-        cover(mut s,49+2*i,-side*7.0,z-8.0,1.65,0.57,1.22)
-        // Stagger the approach lanes, with sight breaks between districts.
-        cover(mut s,3*i,side*3.0,z-16.0+shift*0.5,4.0,1.28,2.8)
-        cover(mut s,3*i+1,-side*19.0,z+9.0,1.3,4.3,2.9)
-        cover(mut s,3*i+2,-side*6.0,z+16.0,3.2,1.3,2.55)
-        let b = 56+20*i
-        // Parked vehicles, concrete barricades, security island and service lane.
-        cover(mut s,b,side*9.0,z+19.0,1.25,3.4,2.72)
-        cover(mut s,b+1,-side*12.0,z-14.0,1.25,3.4,2.72)
-        cover(mut s,b+2,side*2.0,z+12.0,2.0,0.48,1.15)
-        cover(mut s,b+3,-side*3.0,z-4.0,1.82,0.53,1.12)
-        cover(mut s,b+4,side*13.0,z-12.0,2.0,0.52,1.18)
-        cover(mut s,b+5,side*20.0,z+13.0,2.0,0.48,1.12)
-        cover(mut s,b+6,-side*14.0,z+7.0,1.55,0.58,1.23)
-        cover(mut s,b+7,-side*19.0,z-5.0,2.35,2.65,3.4)
-        cover(mut s,b+8,-side*28.0,z+13.0,5.0,9.0,5.8)
-        cover(mut s,b+9,side*30.0,z-8.0,4.0,12.0,8.3)
-        cover(mut s,b+10,side*26.0,z+17.0,2.8,3.4,4.2)
-        cover(mut s,b+11,-side*28.0,z-12.0,3.6,8.0,5.4)
-        cover(mut s,b+12,-side*3.0,z+5.0,1.15,1.18,1.95)
-        cover(mut s,b+13,side*4.0,z-5.0,1.4,1.1,1.4)
-        cover(mut s,b+14,-side*14.0,z+22.0,1.7,0.5,1.18)
-        cover(mut s,b+15,side*19.0,z-18.0,1.5,2.4,2.6)
-        // Each district ends differently. The final apron stays open at the gate.
-        let gap = if i == 3 { 21.0 } else { 9.0+shift }
-        cover(mut s,b+16,side*(gap+6.0),z-25.0,6.0,1.0,3.6)
-        cover(mut s,b+17,-side*(gap+8.0),z-25.0,6.0,1.0,3.6)
-        cover(mut s,b+18,side*31.0,z+24.0,2.0,1.25,1.6)
-        cover(mut s,b+19,-side*23.0,z+1.0,1.32,1.6,2.4)
-        if i == 1 {
-            // Freight runs on parallel loading lanes under the enclosed bridge.
-            cover(mut s,3*i,side*4.0,z-10.0,1.45,7.0,3.3)
-            cover(mut s,3*i+1,-side*18.0,z+6.0,1.28,5.7,3.0)
-            cover(mut s,3*i+2,-side*4.0,z+14.0,1.32,6.0,3.1)
-            cover(mut s,b,side*17.0,z+17.0,1.25,3.4,2.72)
-            cover(mut s,b+2,side*12.0,z+21.0,2.0,0.48,1.15)
-            cover(mut s,b+3,-side*9.0,z-12.0,1.32,0.58,1.16)
-            cover(mut s,b+5,side*21.0,z+12.0,2.0,0.48,1.12)
-            cover(mut s,b+12,-side*7.0,z-2.0,1.2,3.1,2.4)
-            cover(mut s,b+13,side*5.0,z+15.0,1.18,4.0,2.4)
-        } else if i == 2 {
-            // The plant has a central crossing between two long service walls.
-            cover(mut s,3*i+2,side*5.0,z+19.0,5.0,1.42,3.15)
-            cover(mut s,b,-side*16.0,z+17.0,1.25,3.4,2.72)
-            cover(mut s,b+1,side*9.0,z-16.0,1.25,3.4,2.72)
-            cover(mut s,b+2,-side*8.0,z+15.0,2.0,0.48,1.15)
-            cover(mut s,b+12,-side*4.0,z+2.0,1.6,4.0,3.8)
-            cover(mut s,b+13,side*4.0,z,1.4,3.5,3.8)
-            cover(mut s,b+3,-side*13.0,z-10.0,1.6,0.53,1.12)
-        } else if i == 3 {
-            // Open evacuation apron with perimeter cover and a final dogleg.
-            cover(mut s,3*i,-side*8.0,z-17.0,4.2,1.3,2.6)
-            cover(mut s,3*i+2,side*16.0,z+16.0,3.6,1.25,2.55)
-            cover(mut s,b,-side*11.0,z+16.0,1.25,3.4,2.72)
-            cover(mut s,b+1,side*11.0,z-16.0,1.25,3.4,2.72)
-            cover(mut s,b+2,side*3.0,z-1.0,2.0,0.48,1.15)
-            cover(mut s,b+12,-side*7.0,z-1.0,1.1,1.1,2.2)
-            cover(mut s,48+2*i,side*9.0,z+12.6,1.45,1.7,2.44)
-        }
-    }
-}

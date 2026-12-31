@@ -1,4 +1,5 @@
-import { episodes, series, describe, setupEpisode } from './missions.js'
+import { squadStage, clearRun, checkpoint, restoreSquad } from './checkpoints.js'
+import { episodes, series, describe, setupEpisode, phase } from './missions.js'
 import { voiceChat } from './voice.js'
 import { scoreboard, teamNames } from './scoreboard.js'
 import { Peer } from 'peerjs'
@@ -14,7 +15,7 @@ const clean = (name) =>
         .slice(0, 16)
     : ''
 const valid = (n, count) => Number.isInteger(n) && n >= 0 && n < count
-const prefix = 'dead-signal-20-'
+const prefix = 'dead-signal-21-'
 const code = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 
@@ -79,6 +80,8 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     mode,
     map,
     level,
+    savedStage = 0,
+    resuming = false,
     episodeId = -1,
     playingEpisode = null
   function episodeOptions(preferred) {
@@ -112,7 +115,15 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
         ' / ' +
         episodes[episodeId].name +
         ' · ' +
-        episodes[episodeId].goals.map((g) => describe(g)).join(' → ')
+        ['Recruit', 'Standard', 'Veteran'][level + 1] +
+        (resuming ? ' · Saved game · Stage ' : ' · Stage ') +
+        (savedStage + 1) +
+        ' of ' +
+        K.STAGES +
+        ' · ' +
+        phase(episodes[episodeId], savedStage)
+          .goals.map((g) => describe(g))
+          .join(' → ')
       : mode === 3
         ? 'Team deathmatch · 2–8 players · First team to ' + K.TEAM_GOAL + ' kills wins.'
         : mode === 1
@@ -123,6 +134,11 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     ['roomGun', guns],
   ])
     items.forEach(({ name }, i) => $(id).add(new Option(name, i)))
+  for (const option of $('fieldKit').options) $('roomKit').add(option.cloneNode(true))
+  $('roomKit').onchange = () => {
+    $('fieldKit').value = $('roomKit').value
+    $('fieldKit').dispatchEvent(new Event('input'))
+  }
   function rules() {
     const choice = +$('rules').value
     const next = choice === 4 ? 2 : choice
@@ -140,8 +156,12 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     episodeId = choice === 4 ? +$('roomEpisode').value : -1
     $('roomMap').hidden = episodeId >= 0
     $('missionPicker').hidden = episodeId < 0
+    $('roomKit').value = cfg.fieldKit
+    $('roomKitPicker').hidden = episodeId < 0 || !!invite
     map = episodeId >= 0 ? episodes[episodeId].map : +$('arena').value
     level = cfg.level
+    savedStage = episodeId >= 0 ? squadStage(episodeId) : 0
+    resuming = episodeId >= 0 && checkpoint(episodeId, true)?.stage === savedStage
     $('objective').textContent = description()
     if (connected) sync()
   }
@@ -168,6 +188,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     connected = true
     clearTimeout(timeout)
     $('roomTitle').textContent = 'ROOM LOBBY'
+    $('roomKitPicker').hidden = episodeId < 0
     voice.scope(mode === 3 ? teamNames[teams[me]] : 'Room')
     $('lobby').hidden = false
     $('hostRules').hidden = $('share').hidden = $('startMatch').hidden = !!me
@@ -216,7 +237,20 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     if (!active) assignTeams()
     for (const l of links)
       if (l.id > 0)
-        send(l.c, { type: 'room', id: l.id, names, gunsById, teams, mode, map, level, episodeId, msg })
+        send(l.c, {
+          type: 'room',
+          id: l.id,
+          names,
+          gunsById,
+          teams,
+          mode,
+          map,
+          level,
+          episodeId,
+          savedStage,
+          resuming,
+          msg,
+        })
     if (!active) lobby(msg)
     routeVoice()
   }
@@ -283,7 +317,8 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     home()
     lobby(message)
   }
-  function launch() {
+  function launch(stage = 0, resume = false) {
+    resuming = resume
     ticks = 0
     motion.clear()
     pending = null
@@ -295,7 +330,8 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     s[K.ONLINE] = mode
     s[K.MAP_ID] = map
     s[K.LEVEL] = level
-    playingEpisode = episodes[episodeId] ?? null
+    savedStage = stage
+    playingEpisode = episodes[episodeId] ? phase(episodes[episodeId], stage) : null
     if (playingEpisode) setupEpisode(s, K, playingEpisode)
     for (const l of links) {
       l.input = null
@@ -319,8 +355,12 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
   $('startMatch').onclick = () => {
     if (me || !connected || players() < 2 || active) return
     sync()
-    broadcast({ type: 'start' })
-    launch()
+    if (episodeId >= 0 && !story.available(episodeId))
+      return status('Finish the previous series or episode first.')
+    const stage = episodeId >= 0 ? squadStage(episodeId) : 0
+    const resume = episodeId >= 0 && checkpoint(episodeId, true)?.stage === stage
+    broadcast({ type: 'start', stage, resume })
+    launch(stage, resume)
   }
   function receive(l, data) {
     l.last = performance.now()
@@ -407,13 +447,16 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       mode = m.mode
       episodeId = m.episodeId
       map = m.map
+      resuming = m.resuming === true
+      savedStage = valid(m.savedStage, K.STAGES) ? m.savedStage : 0
       level = m.level
       gunsById = m.gunsById
       if (!active) lobby(typeof m.msg === 'string' ? m.msg : '')
     } else if (m.type === 'start' && connected) {
       if (active && playingEpisode && pending && applyFrame(s, me, pending) && s[K.END] === 1)
         story.complete(playingEpisode)
-      launch()
+      if (!valid(m.stage, K.STAGES)) return fail('Incompatible stage')
+      launch(m.stage, m.resume === true)
     }
   }
   function attach(c) {
@@ -527,6 +570,13 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     if (!me) {
       for (const l of links) if (l.id > 0) feed(s, l)
       advance()
+      if (playingEpisode && s[K.END] === 1 && s[K.STAGE] + 1 < K.STAGES) {
+        const stage = playingEpisode.stage + 1
+        squadStage(episodeId, stage)
+        broadcast({ type: 'start', stage })
+        launch(stage)
+        return false
+      }
       if (ticks % 3 === 0 || s[K.END]) {
         const frame = snapshot(s)
         for (const l of links)
@@ -537,7 +587,7 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       const packet = motion.sample(ticks)
       if (
         link &&
-        (ticks % 2 === 0 || s[K.JUMP] || s[K.SELECT] || s[K.LOAD] || s[K.TRIGGER]) &&
+        (ticks % 2 === 0 || s[K.GEAR] || s[K.JUMP] || s[K.SELECT] || s[K.LOAD] || s[K.TRIGGER]) &&
         link.c.dataChannel?.bufferedAmount < 8192
       )
         send(link.c, packet)
@@ -579,12 +629,16 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
     result() {
       if (playingEpisode) {
         const won = s[K.END] === 1
+        if (won && !me) clearRun(episodeId, true)
+        resuming = !won && checkpoint(episodeId, true)?.stage === savedStage
         const credit = won ? story.complete(playingEpisode) : 'Retry with your squad.'
         const summary = playingEpisode.name + (won ? ' cleared. ' : ' · Squad down. ') + credit
         finish(summary)
         if (!me) {
           const next = episodeId + 1
-          if (won && episodes[next]?.map === playingEpisode.map) episodeId = next
+          if (won && story.available(next)) episodeId = next
+          savedStage = squadStage(episodeId)
+          resuming = checkpoint(episodeId, true)?.stage === savedStage
           episodeOptions(episodeId)
           map = episodes[episodeId].map
           sync(summary)
@@ -612,6 +666,10 @@ export function rooms(s, cfg, save, ready, story, begin, home) {
       if (!me) sync($('roomStatus').textContent)
     },
     prepare() {
+      if (!me && resuming && playingEpisode) {
+        const data = checkpoint(episodeId, true)
+        if (data && data.stage === savedStage) restoreSquad(s, data, names)
+      }
       view(s, me)
     },
   }

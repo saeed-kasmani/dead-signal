@@ -19,6 +19,10 @@ priv fn restock(mut s: [f64], scale: f64) {
 }
 
 priv fn weapons(mut s: [f64]) {
+    if s[TASK_COUNT] > 0.0 && s[ADS] > 0.0 {
+        ray(mut s,s[AIM_X],s[AIM_Y],s[AIM_Z],0.0,false)
+        if s[ON_TARGET] >= ENEMIES.to_f64() { mark_contact(mut s,s[ON_TARGET].to_u64(),3.0) }
+    }
     s[COOLDOWN] = tick(s[COOLDOWN])
     if s[SELECT] >= 1.0 && s[SELECT] <= 5.0 && s[GUN] != s[SELECT]-1.0 {
         s[GUN] = s[SELECT]-1.0
@@ -61,6 +65,7 @@ priv fn fire(mut s: [f64]) {
     let damage: [f64; 5] = [24.0,38.0,18.0,17.0,84.0]
     let before = s[SCORE]
     s[SHOTS] += 1.0
+    if s[TASK_COUNT] > 0.0 { gunshot(mut s) }
     s[RESULT] = 0.0
     // Resolve every pellet independently, including obstruction and falloff.
     // Accuracy counts trigger pulls, even if more than one pellet hits.

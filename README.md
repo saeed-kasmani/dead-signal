@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.0.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.1.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -10,9 +10,11 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for up to
 
 ## Campaign · Solo or 2–4 friends
 
-Choose **Campaign** for 33 missions across nine locations. Each route spans 72 × 240 meters. Follow the turquoise arrows from the checkpoint through the freight yard and utility plant to the evacuation apron. In **First Contact**, collect the access key in Building 03, patch the uplink at Node 02, reconnect the relay in Building 02 and leave through Gate 02.
+Start **Campaign → Dead Air → First Contact**. Nine series contain **45 episodes**. Finish all five episodes in a series to open the next one. Each episode takes you through 18 stages with 72 objectives, including the rally points and extraction. Routes cover more than four kilometers. Allow about an hour for a tactical run. Combat, exploration, sprinting and squad size can change that time considerably.
 
-Each mission has 16–24 soldiers. Patrols cross the lanes, sentries guard the facilities and nearby squads respond to contact. You can bypass them or fight from cover. The objective is to complete the route and extract.
+**Pause → Save game** records your position, health, ammo, threats and objective progress. Open **Campaign → Continue game** on the same browser and device. Solo play also saves at checkpoints. In co-op the host keeps a separate squad save. [How to save and resume](docs/PLAYING.md#save-and-resume)
+
+Choose **Recruit**, **Standard** or **Veteran**, then equip a field kit. Use **G** or **KIT** to mark nearby contacts, interrupt surveillance or supply your team. Each stage starts with 28–36 soldiers. Avoid cameras or shoot them before they call reinforcements. Follow the arrows upstairs and watch for the yellow X marking breakable side entrances.
 
 Select **Start episode** to play alone. To play with friends, choose **Host co-op → Create room → Copy link**. Send the link to your squad, wait for them to join and press **Start match**. Any teammate can work on the current objective. Everyone must reach the extraction gate together. Each player saves the completed episode locally. See the [episode guide](docs/PLAYING.md#campaign).
 
@@ -59,7 +61,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 ## Inside the game
 
 - **Nine campaign locations** include a container port, steelworks, jungle laboratory, neon transit hub, mountain dishes and canyon vault. Survival and competitive matches use the original three maps.
-- **Four enterable buildings per location** offer multiple exits and indoor cover. Soldiers move between firing positions, duck behind equipment and follow you inside.
+- **Four numbered buildings per campaign stage** have stairs, two playable floors, cover and multiple entrances. Soldiers move between firing positions, duck behind equipment and follow you inside.
 - **Five weapons** range from a pistol and submachine gun to a pump shotgun and a scoped marksman rifle.
 - **Animated soldiers** have fitted faces and articulated movement, with foot planting, recoil, landing and reload animations. Soldier kills produce a brief blood splash, droplets and ground marks. Turn off **Blood effects** in Settings to hide them.
 - **Three difficulty settings**, mouse and keyboard input, touch controls and local high scores let you tailor a run.
@@ -73,6 +75,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 | [Player guide](docs/PLAYING.md) | Controls, maps, weapons, tactics and troubleshooting |
 | [Developer guide](docs/DEVELOPMENT.md) | Architecture, source files, building, testing and modifying the game |
 | [Research and game design](RESEARCH.md) | Design references, gameplay decisions, weapon stats and AI behavior |
+| [Tactical design research](docs/TACTICS.md) | Reconnaissance, counterplay, breakable entrances, difficulty and mission pacing |
 | [Third-party credits](licenses/) | Software and font licenses, environment textures and soldier model |
 
 ## Build from source

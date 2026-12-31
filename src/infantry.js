@@ -312,14 +312,14 @@ export function soldier(scene, map, glow, ally = false) {
     const vx = s[a] - g.position.x,
       vz = s[a + 2] - g.position.z
     g.visible = true
-    const foot = player ? s[a + 5] : 0
+    const foot = player ? s[a + 5] : s[K.LOOK + 3 * i + 2]
     g.position.set(s[a], foot, s[a + 2])
     const target = !player && s[K.ONLINE] === 2 ? K.PLAYERS + s[a + 7] * K.PLAYER_SIZE : 0
     const x = player ? s[player + K.AIM_X] : s[target + K.PX] - s[a],
       z = player ? s[player + K.AIM_Z] : s[target + K.PZ] - s[a + 2]
     const distance = Math.hypot(vx, vz)
     const patrolling = !player && s[K.TASK_COUNT] && s[t + K.PHASE] === 0
-    const face = patrolling ? Math.sin(s[K.ELAPSED] * 0.8 + i) * 0.68 : Math.atan2(x, z)
+    const face = patrolling ? Math.atan2(s[K.LOOK + i * 3], s[K.LOOK + i * 3 + 1]) : Math.atan2(x, z)
     const speed = alive ? s[t + K.MOVING] : 0
     const sprint = smooth(speed, 5.9, 9)
     const reloadTime = player ? s[player + K.RELOAD] : 0
@@ -346,7 +346,8 @@ export function soldier(scene, map, glow, ally = false) {
         stride += (distance * Math.PI) / stepLength
       }
       g.rotation.y +=
-        delta((traveling && !player ? heading : face) - g.rotation.y) * (1 - Math.exp(-dt * 16))
+        delta((traveling && !player && !patrolling ? heading : face) - g.rotation.y) *
+        (1 - Math.exp(-dt * 16))
       stepX = Math.sin(heading - g.rotation.y)
       stepZ = Math.cos(heading - g.rotation.y)
     } else initialized = false

@@ -1,14 +1,28 @@
 namespace arena;
 
-// A finite security detail holds the four facilities and supply checkpoints.
-// There is no replacement force when a guard goes down.
+priv fn deploy_guard(mut s: [f64], slot: u64) {
+    let a = ENEMIES+slot*STRIDE
+    let p = POSTS+slot*POST_SIZE
+    s[a] = s[p]
+    s[a+1] = 1.53+s[p+15]
+    s[a+2] = s[p+1]
+    s[a+3] = 72.0
+    s[a+4] = SOLDIER
+    s[a+5] = 0.12*(slot%5).to_f64()
+    s[a+6] = 0.35
+    s[a+8] = 72.0
+    s[LOOK+slot*3+1] = 1.0
+    s[LOOK+slot*3+2] = s[p+15]
+    s[LEFT] += 1.0
+}
+
 priv fn guard_sites(mut s: [f64]) {
     let drone = if s[TASKS] == COMMAND { 1u64 } else { 0u64 }
     if drone > 0 {
         let a = ENEMIES
-        s[a] = 0.0
-        s[a+1] = 6.0
-        s[a+2] = 87.0
+        s[a] = s[CAMERAS]
+        s[a+1] = 10.0
+        s[a+2] = 88.0
         s[a+3] = 400.0
         s[a+4] = 3.0
         s[a+5] = 3.0
@@ -16,90 +30,172 @@ priv fn guard_sites(mut s: [f64]) {
         s[a+7] = 1.0
         s[a+8] = 400.0
     }
-    s[LEFT] = s[GUARDS]+drone.to_f64()
-    for i in 0..s[GUARDS].to_u64() {
-        let a = ENEMIES+(i+drone)*STRIDE
-        let sector = i%4
-        let role = i/4
-        let z = 90.0-sector.to_f64()*60.0
-        let m = ROOMS+4*facility(s,sector,false)
-        let side = s[m]/16.0
-        let p = POSTS+(i+drone)*6
-        // A sentry at the door, two crossing patrols, a cache guard,
-        // and additional teams watching the flanking lanes on harder routes.
-        let lanes: [f64; 6] = [16.0,-6.0,1.0,-14.0,19.0,-21.0]
-        let depth: [f64; 6] = [0.0,10.0,-9.0,2.0,8.0,-12.0]
-        let ends: [f64; 6] = [16.0,-6.0,8.0,-14.0,12.0,-16.0]
-        s[a] = side*lanes[role]
-        s[a+2] = if role == 0 { s[m+1]+1.9 } else { z+depth[role] }
-        if role == 1 {
-            s[a] = side*3.0
-            if sector == 1 { s[a+2] = z+6.0 }
+    s[LEFT] = drone.to_f64()
+    for i in 0..s[GUARDS].to_u64() { deploy_guard(mut s,i+drone) }
+}
+
+// The last confirmed position is a memory, never a live tracking beacon.
+// A shot, radio report or fresh sighting can update it.
+priv fn report(mut s: [f64], slot: u64, x: f64, z: f64, duration: f64) {
+    let p = POSTS+slot*POST_SIZE
+    if sq(x-s[p+6])+sq(z-s[p+7]) > 4.0 { s[p+8] = 0.0 }
+    s[p+5] = larger(s[p+5],duration)
+    s[p+6] = x
+    s[p+7] = z
+}
+
+priv fn gunshot(mut s: [f64]) {
+    for i in 0..SLOTS {
+        let a = ENEMIES+i*STRIDE
+        if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[PX],s[PZ]) < 26.0+s[LEVEL]*7.0 {
+            report(mut s,i,s[PX],s[PZ],7.0+s[LEVEL]*2.0)
         }
-        if role == 2 {
-            if sector == 1 { s[a] = side*6.5 }
-            if sector == 2 { s[a+2] = z-7.0 }
-        }
-        s[p] = s[a]
-        s[p+1] = s[a+2]
-        s[p+2] = side*ends[role]
-        if role == 4 {
-            s[a+2] = s[m+1]+6.7
-            s[p+1] = s[a+2]
-        }
-        if !clear_path(s,s[a],s[a+2],s[p+2],s[p+1]) { s[p+2] = s[a] }
-        s[p+4] = 1.0
-        s[a+1] = 1.53
-        s[a+3] = 72.0
-        s[a+4] = SOLDIER
-        s[a+5] = 0.14*(i%5).to_f64()
-        s[a+6] = 0.35
-        s[a+8] = 72.0
     }
 }
 
-// Remember nearby contact briefly, share it within earshot and stay local.
-// Patrol endpoints are checked against the same geometry as combat paths.
+priv fn sweep(time: f64) -> f64 {
+    let cycle = time-(time.to_u64()/4).to_f64()*4.0
+    if cycle < 2.0 { cycle-1.0 } else { 3.0-cycle }
+}
+
+priv fn surveillance(mut s: [f64]) {
+    s[ALARM] = tick(s[ALARM])
+    let coop = s[ONLINE] == 2.0
+    let count = if coop { MAX_PLAYERS } else { 1u64 }
+    for i in 0..4u64 {
+        let b = CAMERAS+CAMERA_SIZE*i
+        if s[b+2] <= 0.0 { continue }
+        s[b+6] = tick(s[b+6])
+        s[b+9] = tick(s[b+9])
+        if s[b+9] > 0.0 { continue }
+        let pan = sweep(s[ELAPSED]*0.55+i.to_f64())*1.04
+        s[b+4] = pan
+        let spotted = false
+        for j in 0..count {
+            let q = if coop { player(j) } else { 0u64 }
+            if s[q+HP] <= 0.0 || (coop && s[q+ACTIVE] == 0.0) || s[q+PZ] > 111.0 { continue }
+            let dx = s[q+PX]-s[b]
+            let dz = s[q+PZ]-s[b+1]
+            let d = larger(0.01,(dx*dx+dz*dz).sqrt())
+            if d > 23.0+s[LEVEL]*5.0 || (dx*pan+dz) < d*(1.0+pan*pan).sqrt()*(0.77-s[LEVEL]*0.08) { continue }
+            if obstruction(s,s[b],3.58,s[b+1],dx,s[q+EYE]-3.58,dz) < 1.0 { continue }
+            spotted = true
+            s[b+7] = s[q+PX]
+            s[b+8] = s[q+PZ]
+            s[b+3] = smaller(1.0,s[b+3]+DT*(0.85+s[LEVEL]*0.36)*(1.0-s[q+LOWER]*0.43))
+            break
+        }
+        if !spotted { s[b+3] = larger(0.0,s[b+3]-DT*0.68) }
+        if s[b+3] < 1.0 || s[b+6] > 0.0 { continue }
+        s[ALARM] = 9.0
+        s[b+6] = 12.0
+        if s[b+5] == 0.0 {
+            s[b+5] = 1.0
+            s[CALLOUTS] += 1.0
+            let base = 36+2*i+(if s[TASKS] == COMMAND { 1u64 } else { 0u64 })
+            for j in base..(base+2) {
+                deploy_guard(mut s,j)
+                report(mut s,j,s[b+7],s[b+8],21.0)
+            }
+        }
+        for j in 0..SLOTS {
+            let a = ENEMIES+j*STRIDE
+            if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[b],s[b+1]) < 29.0 {
+                report(mut s,j,s[b+7],s[b+8],13.0)
+            }
+        }
+    }
+}
+
+// Walk to the reported position, check the surroundings and return to post.
+// Navigation only replans on a new report or when another turn is needed.
+priv fn investigate(mut s: [f64], a: u64, t: u64, p: u64, x: f64, z: f64, speed: f64) {
+    s[p+8] = tick(s[p+8])
+    if dist(s[a],s[a+2],x,z) < 1.25 { return }
+    if s[p+8] == 0.0 {
+        s[t+HIDE_X] = x
+        s[t+HIDE_Z] = z
+        next_leg(mut s,a,t)
+        s[p+8] = 3.0
+    }
+    if advance(mut s,a,t,s[t+WAY_X],s[t+WAY_Z],speed) { s[p+8] = 0.0 }
+}
+
 priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
-    let p = POSTS+slot*6
-    let d = dist(s[PX],s[PZ],s[a],s[a+2])
-    let spotted = (s[PZ] < 112.0 || s[SHOTS] > 0.0 || s[p+5] > 0.0) && d < 21.0 && sight(s,s[a],s[a+1],s[a+2])
-    s[t+VISIBLE] = if spotted { 1.0 } else { 0.0 }
+    let p = POSTS+slot*POST_SIZE
+    let look = LOOK+slot*3
+    let dx = s[PX]-s[a]
+    let dz = s[PZ]-s[a+2]
+    let d = larger(0.001,(dx*dx+dz*dz).sqrt())
+    let alert = s[p+5] > 0.0
+    let high = s[p+15] > 0.0
+    let sees = (s[PZ]<111.0 || alert) && d < 25.0+s[LEVEL]*6.0-s[LOWER]*5.0 && (alert || d<5.0 || dx*s[look]+dz*s[look+1] > d*(0.34-s[LEVEL]*0.2)) && sight(s,s[a],s[a+1],s[a+2])
+    s[t+VISIBLE] = if sees { 1.0 } else { 0.0 }
     s[p+5] = tick(s[p+5])
-    if spotted || s[a+9] > 0.0 {
+    s[p+9] = if sees { smaller(1.0,s[p+9]+DT*(2.8+s[LEVEL]*1.3)) } else { larger(0.0,s[p+9]-DT*1.4) }
+    if sees && (s[p+9] >= 1.0 || alert) {
         if s[p+5] < 3.0 {
             for j in 0..SLOTS {
                 let b = ENEMIES+j*STRIDE
-                if s[b+3] > 0.0 && dist(s[b],s[b+2],s[a],s[a+2]) < 13.0 {
-                    let q = POSTS+j*6+5
-                    s[q] = larger(s[q],2.6)
+                if s[b+3] > 0.0 && s[b+4] == SOLDIER && dist(s[b],s[b+2],s[a],s[a+2]) < 15.0+s[LEVEL]*3.0 {
+                    report(mut s,j,s[PX],s[PZ],5.0)
                 }
             }
         }
-        s[p+5] = 5.0
+        report(mut s,slot,s[PX],s[PZ],9.0+2.0*s[LEVEL])
+        s[p+10] = 1.0
+        s[look] = dx/d
+        s[look+1] = dz/d
+        if high {
+            if s[a+5] == 0.0 {
+                if s[t+BURST] == 0.0 { s[t+BURST] = 3.0 }
+                let error = (s[t+BURST]-2.0)*0.034
+                launch(mut s,a,dx+error*dz,s[EYE]-s[a+1]-0.12,dz-error*dx)
+                s[t+BURST] -= 1.0
+                s[t+TRACER] = 0.085
+                s[a+5] = if s[t+BURST] == 0.0 { 1.95-s[LEVEL]*0.44 } else { 0.16 }
+            }
+            return false
+        }
+        return true
     }
-    if s[p+5] > 0.0 && d < 29.0 && dist(s[p],s[p+1],s[PX],s[PZ]) < 33.0 { return true }
-    if s[t+PHASE] != 0.0 {
+    s[p+10] = tick(s[p+10])
+    if !high && s[t+PHASE] > 0.0 && s[p+10] > 0.0 { return true }
+    if s[t+PHASE] > 0.0 {
         s[t+PHASE] = 0.0
         s[t+DUCK] = 0.0
         s[a+1] = 1.53
-        s[t+HIDE_X] = s[p]
-        s[t+HIDE_Z] = s[p+1]
-        next_leg(mut s,a,t)
+        s[p+8] = 0.0
+    }
+    let x = s[a]
+    let z = s[a+2]
+    if alert && !high {
         s[p+4] = 2.0
-    }
-    if s[p+4] == 2.0 {
-        if advance(mut s,a,t,s[t+WAY_X],s[t+WAY_Z],2.8) {
-            if dist(s[a],s[a+2],s[p],s[p+1]) < 0.01 { s[p+4] = 1.0 }
-            else { next_leg(mut s,a,t) }
+        let tx = s[p+6]
+        let tz = s[p+7]
+        if s[p+5] < 4.0 {
+            let offset = if slot%2 == 0 { -3.0 } else { 3.0 }
+            if clear_path(s,tx,tz,tx+offset,tz) { tx = clamp(tx+offset,LONG_X-0.5) }
         }
-    } else if s[p] != s[p+2] && s[a+5] == 0.0 {
-        let target = if s[p+4] > 0.0 { s[p+2] } else { s[p] }
-        if advance(mut s,a,t,target,s[p+1],1.18+0.13*(slot%4).to_f64()) {
+        investigate(mut s,a,t,p,tx,tz,3.6+s[LEVEL]*0.42)
+    } else if s[p+4] == 2.0 {
+        if dist(x,z,s[p],s[p+1]) < 1.25 {
+            s[p+4] = 1.0
+            s[p+8] = 0.0
+        } else { investigate(mut s,a,t,p,s[p],s[p+1],2.6) }
+    } else if s[a+5] == 0.0 && (s[p]!=s[p+2] || s[p+1]!=s[p+3]) {
+        let target = if s[p+4] > 0.0 { p+2 } else { p }
+        if advance(mut s,a,t,s[target],s[target+1],1.35+0.13*(slot%4).to_f64()) {
             s[p+4] = 1.0-s[p+4]
-            s[a+5] = 1.4+(slot%3).to_f64()*0.45
+            s[a+5] = 1.1+(slot%3).to_f64()*0.35
         }
     }
+    let scan = sweep(s[ELAPSED]*(if alert { 1.6 } else { 0.72 })+slot.to_f64())
+    let lx = (s[a]-x)*60.0+scan
+    let lz = (s[a+2]-z)*60.0+(if alert { sweep(s[ELAPSED]*1.6+slot.to_f64()+1.0) } else { 0.8 })
+    let len = larger(0.001,(lx*lx+lz*lz).sqrt())
+    s[look] = lx/len
+    s[look+1] = lz/len
     false
 }
 
@@ -111,7 +207,7 @@ priv fn mission(mut s: [f64]) {
     let extraction = kind == EXTRACT
     let x = s[EXIT_X]
     let z = s[EXIT_Z]
-    if !extraction && kind != COMMAND {
+    if !extraction && kind != COMMAND && kind != OFFICER && kind != DISABLE {
         let number = s[task+2].to_u64()-1
         let point = if kind == SCAN { SUPPLY+3*number } else { ROOMS+4*number }
         x = s[point]
@@ -128,7 +224,9 @@ priv fn mission(mut s: [f64]) {
         if coop && s[p+ACTIVE] == 0.0 { continue }
         if s[p+HP] > 0.0 {
             alive = true
-            if sq(s[p+PX]-x)+sq(s[p+PZ]-z) <= sq(radius) {
+            let upper = s[UP_TASK] == s[TASK_INDEX]+1.0
+            let on_deck = s[p+EYE]+s[p+LOWER] > DECK+1.36
+            if upper == on_deck && sq(s[p+PX]-x)+sq(s[p+PZ]-z) <= sq(radius) {
                 present = true
                 continue
             }
@@ -139,7 +237,11 @@ priv fn mission(mut s: [f64]) {
         s[END] = -1.0
         return
     }
-    if kind == COMMAND {
+    if kind == DISABLE {
+        if s[CAMERAS+s[TASK_INDEX].to_u64()*CAMERA_SIZE+2] == 0.0 { s[TASK_VALUE] = 1.0 }
+    } else if kind == OFFICER {
+        if s[ENEMIES+s[TASK_INDEX].to_u64()*STRIDE+3] <= 0.0 { s[TASK_VALUE] = 1.0 }
+    } else if kind == COMMAND {
         if s[ENEMIES+3] <= 0.0 { s[TASK_VALUE] = 1.0 }
     } else if present && (!extraction || together) {
         s[TASK_VALUE] += if kind == REACH || extraction { 1.0 } else { DT }

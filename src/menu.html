@@ -49,6 +49,7 @@
 <button id="kit"><svg><use href="#aim"/></svg>Map &amp; weapons <small id="kitName"></small></button>
 <button id="guide"><svg><use href="#controls"/></svg>Controls</button>
 <button id="options"><svg><use href="#gear"/></svg>Settings</button>
+<button id="saveRun" hidden>Save game</button>
 <button id="leave" hidden><svg><use href="#back"/></svg>Main menu</button>
 </nav>
 </main>
@@ -60,7 +61,10 @@
 <div id="episodeList" role="group" aria-label="Episodes"></div>
 <section id="missionDetails">
 <div class="missionBar"><strong id="seriesMap"></strong><span id="missionWeapon"></span></div>
+<div id="phaseLine"><label>Difficulty <select id="missionLevel"><option value="-1">Recruit</option><option value="0">Standard</option><option value="1">Veteran</option></select></label><span id="phaseStatus"></span></div>
+<div id="kitLine"><label>Field kit <select id="fieldKit"><option value="1">Pulse</option><option value="2">Jammer</option><option value="3">Supply</option></select></label><span id="kitTip"></span></div>
 <ol id="objectives"></ol>
+<button id="freshRun" hidden>Start over</button>
 </section>
 </div>
 <div class="missionBar"><button id="exitBriefing"><svg><use href="#back"/></svg>Back</button><button id="hostEpisode">Host co-op</button><button class="primary" id="startEpisode"></button></div>
@@ -110,7 +114,7 @@
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.0</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.1</small>
 </footer>
 </div>
 <dialog id="touchEditor" aria-label="Touch layout">
@@ -135,6 +139,7 @@
 <label id="roomMap">Map<select id="arena"></select></label>
 <label id="missionPicker" hidden>Episode<select id="roomEpisode"></select></label>
 </div>
+<label id="roomKitPicker" hidden>Field kit<select id="roomKit"></select></label>
 <p id="objective"></p>
 <div id="lobby" hidden>
 <div id="roster"></div>

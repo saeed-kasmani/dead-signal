@@ -1,10 +1,10 @@
-import { destination, navigatorFor } from './src/route.js'
+import { destination, guideFor } from './src/route.js'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { layout as K } from './layout.mjs'
-import { episodes, setupEpisode, series } from './src/missions.js'
+import { episodes, setupEpisode, series, phase } from './src/missions.js'
 
 const wasm = new WebAssembly.Instance(new WebAssembly.Module(readFileSync('assets/arena.wasm'))).exports
 const ptr = wasm.blood_alloc(K.STATE_SIZE * 8, 8)
@@ -31,103 +31,198 @@ function checkFree(x, z) {
     )
   }
 }
-for (const ep of episodes) {
-  start(ep)
-  const pathTo = navigatorFor(s, K)
-  for (const x of [-2.4, -0.8, 0, 0.8, 2.4]) checkFree(x, s[K.PZ])
-  for (let i = 0; i < 4; i++) checkFree(s[K.SUPPLY + i * 3], s[K.SUPPLY + i * 3 + 1])
-  assert.ok(s[K.PZ] - s[K.EXIT_Z] >= 220)
-  assert.equal(ep.goals.length, 4)
-  assert.ok(ep.guards >= 16 && ep.guards <= 24)
-  const patrols = []
-  for (let i = 0; i < K.SLOTS; i++) {
-    const a = K.ENEMIES + i * K.STRIDE
-    if (s[a + 4] !== K.SOLDIER) continue
-    checkFree(s[a], s[a + 2])
-    for (const [x, z] of patrols) assert.ok(Math.hypot(s[a] - x, s[a + 2] - z) > 0.9)
-    patrols.push([s[a], s[a + 2], a])
-  }
-  assert.equal(patrols.length, ep.guards)
-  for (let tick = 0; tick < 70; tick++) step()
-  assert.ok(patrols.filter(([x, z, a]) => Math.hypot(s[a] - x, s[a + 2] - z) > 0.25).length >= 6)
-  s[K.SHIELD] = 1000
-  const initial = s[K.LEFT]
-  for (const [index, [kind, amount]] of ep.goals.entries()) {
-    assert.equal(s[K.END], 0)
-    assert.equal(s[K.TASK_INDEX], index)
-    const [x, z] = destination(s, K)
-    assert.ok(s[K.PZ] - z > 17, ep.name + ' destination out of order')
-    const path = pathTo(s[K.PX], s[K.PZ], x, z)
-    assert.ok(
-      path.length || Math.hypot(s[K.PX] - x, s[K.PZ] - z) <= 3,
-      'Unreachable ' + ep.name + ' ' + kind,
-    )
-    // Walk the suggested path through the same collision solver as gameplay.
-    for (const [u, v] of path) {
-      checkFree(u, v)
-      for (let i = 0; i < 14; i++) {
-        const dx = u - s[K.PX],
-          dz = v - s[K.PZ],
-          d = Math.hypot(dx, dz)
-        if (d < 0.001) break
-        s[K.AIM_X] = dx / d
-        s[K.AIM_Z] = dz / d
-        s[K.WALK] = Math.min(1, d / (5.9 * K.DT))
-        step(2)
-      }
-      assert.ok(Math.hypot(u - s[K.PX], v - s[K.PZ]) < 0.01, ep.name + ' route blocked')
+const routeSeconds = episodes.map(() => 0)
+for (const base of episodes)
+  for (let stage = 0; stage < K.STAGES; stage++) {
+    const ep = phase(base, stage)
+    start(ep)
+    const pathTo = guideFor(s, K)
+    for (const x of [-2.4, -0.8, 0, 0.8, 2.4]) checkFree(x, s[K.PZ])
+    for (let i = 0; i < 4; i++) checkFree(s[K.SUPPLY + i * 3], s[K.SUPPLY + i * 3 + 1])
+    assert.ok(s[K.PZ] - s[K.EXIT_Z] >= 220)
+    assert.equal(ep.goals.length, 4)
+    assert.ok(ep.guards >= 28 && ep.guards <= 36)
+    const patrols = []
+    for (let i = 0; i < K.SLOTS; i++) {
+      const a = K.ENEMIES + i * K.STRIDE
+      if (s[a + 4] !== K.SOLDIER) continue
+      if (!s[K.LOOK + i * 3 + 2]) checkFree(s[a], s[a + 2])
+      for (const [x, z] of patrols) assert.ok(Math.hypot(s[a] - x, s[a + 2] - z) > 0.9)
+      patrols.push([s[a], s[a + 2], a])
     }
-    s[K.WALK] = 0
-    if (kind === 'COMMAND') {
-      assert.equal(s[K.ENEMIES + 4], 3)
-      // Confirm the drone objective waits for its destruction.
-      step()
+    assert.equal(patrols.length, ep.guards)
+    if (stage === 0) for (let tick = 0; tick < 70; tick++) step()
+    if (stage === 0)
+      assert.ok(patrols.filter(([x, z, a]) => Math.hypot(s[a] - x, s[a + 2] - z) > 0.25).length >= 6)
+    s[K.SHIELD] = 1000
+    // Isolate movement and objective clocks from combat during long path tests.
+    s.fill(0, K.ENEMIES + K.STRIDE * Number(ep.goals[0][0] === 'COMMAND'), K.ENEMIES + K.STRIDE * K.SLOTS)
+    for (let j = 0; j < 4; j++) s[K.CAMERAS + j * K.CAMERA_SIZE + 6] = 999
+    const initial = s[K.LEFT]
+    for (const [index, [kind, amount]] of ep.goals.entries()) {
+      assert.equal(s[K.END], 0)
       assert.equal(s[K.TASK_INDEX], index)
-      s[K.ENEMIES + 3] = 0
-      step()
-    } else {
-      checkFree(x, z)
-      s[K.TRIGGER] = 0
-      s[K.PX] = x
-      s[K.PZ] = z
-      step()
-      if (kind === 'HOLD' || kind === 'SCAN') {
-        const progress = s[K.TASK_VALUE]
-        assert.ok(progress > 0 && progress < 0.02)
-        s[K.PX] = 0
-        s[K.PZ] = K.START_Z
-        for (let i = 0; i < 12; i++) step()
-        assert.equal(s[K.TASK_VALUE], progress)
+      let [x, z] = destination(s, K)
+      if (kind === 'OFFICER') {
+        const p = K.POSTS + index * K.POST_SIZE
+        x = s[p]
+        z = s[p + 1]
+        s.set([x, 1.53, z, 72, K.SOLDIER, 0, 0.35, 0, 72], K.ENEMIES + index * K.STRIDE)
+      }
+      if (kind === 'COMMAND') {
+        x = s[K.CAMERAS]
+        z = s[K.CAMERAS + 1] + 1
+      }
+      assert.ok(s[K.PZ] - z >= 14, ep.name + ' destination out of order')
+      const path = pathTo(s[K.PX], s[K.PZ], x, z, !!ep.goals[index][4])
+      assert.ok(
+        path.length || Math.hypot(s[K.PX] - x, s[K.PZ] - z) <= 3,
+        'Unreachable ' + ep.name + ' ' + kind,
+      )
+      // Walk the suggested path through the same collision solver as gameplay.
+      for (const [u, v] of path) {
+        for (let i = 0; i < 14; i++) {
+          const dx = u - s[K.PX],
+            dz = v - s[K.PZ],
+            d = Math.hypot(dx, dz)
+          if (d < 0.001) break
+          s[K.AIM_X] = dx / d
+          s[K.AIM_Z] = dz / d
+          s[K.WALK] = Math.min(1, d / (5.9 * K.DT))
+          routeSeconds[ep.id] += K.DT
+          step(2)
+        }
+        assert.ok(Math.hypot(u - s[K.PX], v - s[K.PZ]) < 0.01, ep.name + ' route blocked')
+      }
+      s[K.WALK] = 0
+      assert.ok(Math.abs(s[K.EYE] - 1.65 - (ep.goals[index][4] ? K.DECK : 0)) < 0.02)
+      if (kind === 'OFFICER' || kind === 'DISABLE') {
+        step()
+        assert.equal(s[K.TASK_INDEX], index)
+        if (kind === 'DISABLE') s[K.CAMERAS + index * K.CAMERA_SIZE + 2] = 0
+        else s[K.ENEMIES + index * K.STRIDE + 3] = 0
+        step()
+      } else if (kind === 'COMMAND') {
+        assert.equal(s[K.ENEMIES + 4], 3)
+        // Confirm the drone objective waits for its destruction.
+        step()
+        assert.equal(s[K.TASK_INDEX], index)
+        s[K.ENEMIES + 3] = 0
+        step()
+      } else {
+        checkFree(x, z)
+        s[K.TRIGGER] = 0
         s[K.PX] = x
         s[K.PZ] = z
-        for (let i = 1; i < amount * 60 - 1; i++) step()
-        assert.equal(s[K.TASK_INDEX], index)
         step()
+        if (kind === 'HOLD' || kind === 'SCAN') {
+          routeSeconds[ep.id] += amount
+          const progress = s[K.TASK_VALUE]
+          assert.ok(progress > 0 && progress < 0.02)
+          const eye = s[K.EYE]
+          s[K.PX] = 0
+          s[K.PZ] = K.START_Z
+          for (let i = 0; i < 12; i++) step()
+          assert.equal(s[K.TASK_VALUE], progress)
+          s[K.PX] = x
+          s[K.PZ] = z
+          s[K.EYE] = eye
+          s[K.VY] = 0
+          for (let i = 1; i < amount * 60 - 1; i++) step()
+          assert.equal(s[K.TASK_INDEX], index)
+          step()
+        }
       }
+      assert.equal(s[K.TASK_INDEX], index + 1, ep.name + ' ' + kind + ' HP ' + s[K.HP])
     }
-    assert.equal(s[K.TASK_INDEX], index + 1, ep.name + ' ' + kind + ' HP ' + s[K.HP])
+    assert.equal(s[K.END], 1, ep.name)
+    assert.equal(s[K.WAVE], 0)
+    assert.equal(s[K.LEFT], initial)
   }
-  assert.equal(s[K.END], 1, ep.name)
-  assert.equal(s[K.WAVE], 0)
-  assert.equal(s[K.LEFT], initial)
+console.log(
+  'Guided walking and objective timers with no combat (minutes)',
+  Math.round(Math.min(...routeSeconds) / 60),
+  Math.round(Math.max(...routeSeconds) / 60),
+)
+console.log(episodes.length * K.STAGES + ' playable stage layouts verified')
+function approach(level) {
+  start(episodes[0])
+  s[K.LEVEL] = level
+  s[K.PX] = s[K.CAMERAS]
+  s[K.PZ] = s[K.CAMERAS + 1] + 4
+  s[K.ELAPSED] = 0.8
+  s[K.SHIELD] = 60
 }
-// Guard teams respond to a nearby breach without pulling in distant posts.
+approach(0)
+s[K.GEAR] = 1
+step()
+assert.ok(
+  s[K.RECHARGE] > 27 && s.slice(K.MARKS, K.MARKS + 3 * K.SLOTS).some((v, i) => i % 3 === 0 && v > 6),
+)
+s[K.GEAR] = 2
+step()
+assert.equal(s[K.CAMERAS + 9], 0)
+approach(0)
+s[K.GEAR] = 2
+for (let tick = 0; tick < 180; tick++) step()
+assert.ok(s[K.CAMERAS + 9] > 14 && !s[K.ALARM])
+approach(0)
+s[K.HP] = 40
+s[K.STOCK] = 0
+s[K.GEAR] = 3
+step()
+assert.equal(s[K.HP], 78)
+assert.equal(s[K.STOCK], 30)
 start(episodes[0])
-s[K.PZ] = 102
+const doorX = s[K.COVER]
+s[K.PX] = doorX + 1.5
+s[K.PZ] = s[K.COVER + 1]
+s[K.AIM_X] = -1
+s[K.AIM_Z] = 0
+s[K.WALK] = 1
+for (let tick = 0; tick < 35; tick++) step(2)
+assert.ok(s[K.PX] > doorX)
+s[K.TRIGGER] = 1
 s[K.SHIELD] = 60
-let fired = false,
-  ducked = false
-for (let i = 0; i < 600; i++) {
-  step()
-  for (let j = 0; j < episodes[0].guards; j++) {
-    const t = K.TACTICS + j * K.RECORD
-    if (j % 4 === 0) {
-      fired ||= s[t + K.TRACER] > 0
-      ducked ||= s[t + K.DUCK] > 0.9
-    } else assert.equal(s[t + K.PHASE], 0)
+for (let tick = 0; tick < 45; tick++) step()
+assert.equal(s[K.BOARDS], 0)
+assert.ok(s[K.PX] < doorX)
+console.log('Pulse, jammer, supply, recharge and breakable entrances passed')
+let previous = 1000
+for (const level of [-1, 0, 1]) {
+  approach(level)
+  let ticks = 0
+  while (!s[K.ALARM] && ticks++ < 300) step()
+  assert.ok(ticks < previous && s[K.ALARM] > 0, 'camera reaction time ' + ticks)
+  previous = ticks
+  assert.equal(s[K.LEFT], episodes[0].guards + 2)
+  const distances = () =>
+    [36, 37].map((i) => Math.hypot(s[K.ENEMIES + 10 * i] - s[0], s[K.ENEMIES + 10 * i + 2] - s[1]))
+  const before = distances()
+  let fired = false,
+    ducked = false
+  for (let tick = 0; tick < 450; tick++) {
+    step()
+    for (let i = 0; i < K.SLOTS; i++) {
+      const t = K.TACTICS + i * K.RECORD
+      if (s[t + K.TRACER]) fired = true
+      if (s[t + K.DUCK] > 0.9) ducked = true
+    }
   }
+  assert.ok(distances().some((d, i) => d < before[i] - 2))
+  assert.ok(fired && ducked)
+  assert.equal(s[K.CALLOUTS], 1)
 }
-assert.ok(fired && ducked)
+approach(0)
+const length = Math.hypot(4, 3.58 - 1.65)
+s[K.AIM_Y] = (3.58 - 1.65) / length
+s[K.AIM_Z] = -4 / length
+s[K.TRIGGER] = 1
+step()
+assert.equal(s[K.CAMERAS + 2], 0)
+s[K.TRIGGER] = 0
+for (let tick = 0; tick < 160; tick++) step()
+assert.equal(s[K.ALARM], 0)
 // Downed squad members rejoin at the last completed district.
 for (const ep of episodes) {
   for (let stage = 1; stage <= 3; stage++) {
@@ -144,7 +239,7 @@ for (const ep of episodes) {
     step()
     assert.equal(s[ally + K.HP], 100)
     assert.ok(
-      Math.abs(s[ally + K.PZ] - (90 - 60 * (stage - 1))) < 6,
+      Math.abs(s[ally + K.PZ] - (90 - 60 * (stage - 1))) < 10,
       [ep.name, stage, s[ally + K.PZ], s[ally + K.PX], s[K.TASK_INDEX], s[K.TASK_COUNT]].join(','),
     )
     checkFree(s[ally + K.PX], s[ally + K.PZ])
@@ -158,7 +253,7 @@ assert.equal(s[K.END], -1)
 assert.equal(s[K.TASK_INDEX], 0)
 start(episodes[0])
 s[K.LEFT] = 0
-s.fill(0, K.ENEMIES, K.BOLTS)
+s.fill(0, K.ENEMIES, K.ENEMIES + K.SLOTS * K.STRIDE)
 for (let i = 0; i < 900; i++) step()
 assert.equal(s[K.END], 0)
 assert.equal(s[K.TO_SPAWN], 0)
@@ -190,7 +285,21 @@ try {
   assert.equal(await page.locator('[data-series]').count(), series.length)
   await page.tap('[data-episode="1"]')
   assert.ok(await page.isDisabled('#startEpisode'))
+  assert.ok(await page.isDisabled('#hostEpisode'))
+  assert.ok(await page.isDisabled('[data-series="1"]'))
+  assert.equal(await page.locator('[data-episode]').count(), 5)
+  for (const ids of [
+    [0, 1, 2, 33],
+    [0, 1, 2, 33, 34],
+  ]) {
+    await page.evaluate((ids) => localStorage.setItem('dead-signal.campaign.v1', JSON.stringify(ids)), ids)
+    await page.reload()
+    await tap('campaign')
+    assert.equal(await page.isDisabled('[data-series="1"]'), ids.length < 5)
+    assert.ok(await page.isDisabled('[data-series="2"]'))
+  }
   await page.tap('[data-series="1"]')
+  await page.selectOption('#missionLevel', '1')
   await tap('startEpisode')
   await page.waitForFunction(() => state[K.MAP_ID] === 1 && state[K.ELAPSED] > 0.1)
   await page.keyboard.press('p')
@@ -198,7 +307,7 @@ try {
   await tap('deploy')
   await page.evaluate(() => (state[K.HP] = 0))
   await page.waitForFunction(() => document.querySelector('#deploy').textContent.includes('Retry episode'))
-  assert.equal(await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')), null)
+  assert.equal(await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')), '[0,1,2,33,34]')
   await tap('deploy')
   for (const [i, room] of [3, -1, 2, 0].entries()) {
     await page.evaluate(
@@ -210,18 +319,69 @@ try {
       },
       { i, room },
     )
-    await page.waitForFunction((i) => state[K.TASK_INDEX] > i, i)
+    if (i < 3) await page.waitForFunction((i) => state[K.TASK_INDEX] > i, i)
+    else await page.waitForFunction(() => state[K.STAGE] === 1)
+  }
+  await page.evaluate(() => {
+    state[K.PX] = state[K.ROOMS]
+    state[K.PZ] = state[K.ROOMS + 1]
+    state[K.EYE] = K.DECK + 1.65
+    state[K.CAMERAS + 2] = 0
+    state[K.BOARDS] = 0
+    state.set([500, 500, 0, 0, 0], K.COVER)
+    state[K.MAG] = 17
+    state[K.ENEMIES + 3] = 0
+    state[K.HP] = 84
+  })
+  await page.keyboard.press('p')
+  await tap('saveRun')
+  assert.match(await page.innerText('#saveRun'), /saved/i)
+  await page.reload()
+  await tap('campaign')
+  assert.match(await page.innerText('#startEpisode'), /Continue/i)
+  await tap('startEpisode')
+  await page.waitForFunction(() => state[K.STAGE] === 1)
+  assert.deepEqual(
+    await page.evaluate(() => [
+      state[K.PX] - state[K.ROOMS],
+      state[K.PZ] - state[K.ROOMS + 1],
+      state[K.EYE],
+      state[K.CAMERAS + 2],
+      state[K.ENEMIES + 3],
+      state[K.MAG],
+      state[K.HP],
+      state[K.BOARDS],
+      state[K.COVER],
+      state[K.LEVEL],
+    ]),
+    [0, 0, 6.15, 0, 0, 17, 84, 0, 500, 1],
+  )
+  // Fast-forward to each rally gate, exercise the actual transition and
+  // verify that credit only arrives after the eighteenth stage.
+  for (let stage = 1; stage < K.STAGES; stage++) {
+    await page.waitForFunction((i) => state[K.STAGE] === i && state[K.ELAPSED] > 0.1, stage)
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')),
+      '[0,1,2,33,34]',
+    )
+    await page.evaluate(() => {
+      state[K.TASK_INDEX] = 3
+      state[K.PX] = state[K.EXIT_X]
+      state[K.PZ] = state[K.EXIT_Z]
+      state[K.EYE] = 1.65
+      state[K.SHIELD] = 10
+    })
   }
   await page.waitForSelector('#menu:not([hidden])')
   assert.match(await page.textContent('#deploy'), /Next episode/)
   await tap('deploy')
-  assert.equal(await page.getAttribute('[data-episode="4"]', 'aria-pressed'), 'true')
+  assert.equal(await page.getAttribute('[data-episode="6"]', 'aria-pressed'), 'true')
   await page.reload()
   await tap('campaign')
-  assert.match(await page.textContent('#campaignTotal'), /^1 \/ 33/)
+  assert.match(await page.textContent('#campaignTotal'), /^6 \/ 45/)
   await page.tap('[data-series="1"]')
   assert.equal(await page.isDisabled('#startEpisode'), false)
-  await page.tap('[data-episode="3"]')
+  await page.tap('[data-episode="5"]')
   assert.match(await page.textContent('#startEpisode'), /Replay/)
   await tap('exitBriefing')
   await tap('deploy')

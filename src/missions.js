@@ -1,3 +1,4 @@
+import { prepareWorld } from './world.js'
 // Objectives are stored in campaign order so existing saves retain their IDs.
 const reach = (room) => ['REACH', 1, room]
 const hold = (room, seconds, action) => ['HOLD', seconds, room, action]
@@ -122,6 +123,33 @@ export const series = [
     ],
   },
 ]
+// Keep the original 33 completion IDs even as new episodes extend a series.
+const additions = [
+  [
+    mission('Crossed Wires', 22, scan(4, 'Find tap'), hold(1, 8, 'Cut relay'), exit(1)),
+    mission('Signal Fire', 24, boss, hold(4, 9, 'Send all clear'), exit(3)),
+  ],
+  [
+    mission('Empty Bazaar', 22, hold(4, 7, 'Check safe'), scan(2, 'Tag carrier'), exit(2)),
+    mission('Caravan', 24, scan(1, 'Identify van'), hold(3, 9, 'Stop convoy'), exit(4)),
+  ],
+  [
+    mission('Ice Station', 22, hold(1, 8, 'Read log'), scan(3, 'Warm beacon'), exit(1)),
+    mission('Northern Lights', 24, boss, hold(2, 9, 'Reset uplink'), exit(3)),
+  ],
+  [mission('Deep Water', 24, hold(4, 8, 'Cut moorings'), scan(2, 'Mark cargo'), exit(3))],
+  [mission('Cold Steel', 24, scan(2, 'Test coolant'), hold(3, 8, 'Lock furnace'), exit(1))],
+  [mission('Last Canopy', 24, hold(3, 8, 'Collect samples'), scan(1, 'Find pilot'), exit(2))],
+  [mission('End of Service', 24, scan(4, 'Clear platform'), hold(2, 9, 'Launch train'), exit(1))],
+  [mission('Summit Rescue', 24, boss, hold(3, 8, 'Call airlift'), exit(4))],
+  [mission('Daybreak', 24, scan(1, 'Confirm seal'), hold(4, 10, 'End broadcast'), exit(2))],
+]
+let legacy = 0,
+  extra = 33
+series.forEach((group, map) => {
+  for (const ep of group.episodes) ep.saveId = legacy++
+  for (const ep of additions[map]) group.episodes.push({ ...ep, saveId: extra++ })
+})
 export const episodes = series.flatMap((group, map) =>
   group.episodes.map((episode, index) => {
     const goals = [...episode.goals]
@@ -140,20 +168,103 @@ export const episodes = series.flatMap((group, map) =>
       const node = [2, 4, 1, 3].find((n) => !goals.some(([kind, , id]) => kind === 'SCAN' && id === n))
       goals.splice(1, 0, scan(node, actions[map]))
     }
-    return { ...episode, goals, map, index }
+    const upstairs = goals.findLastIndex((g) => g[0] === 'HOLD')
+    if (upstairs >= 0 && index > 0) goals[upstairs] = [...goals[upstairs], true]
+    return { ...episode, guards: episode.guards + 12, goals, map, index }
   }),
 )
-export function describe([kind, amount, number, action], value = null) {
+export function describe([kind, amount, number, action, upper], value = null) {
   const time = (value === null ? amount : Math.max(0, Math.ceil(amount - value))) + 's'
+  if (kind === 'DISABLE') return 'Shoot camera 0' + number
+  if (kind === 'OFFICER') return 'Eliminate officer 0' + number
+  if (kind === 'EXTRACT' && action) return 'Regroup at gate 0' + number
   if (kind === 'COMMAND') return 'Destroy the command drone'
   if (kind === 'EXTRACT') return 'Extract at gate 0' + number
   if (kind === 'REACH') return 'Enter building 0' + number
-  return action + ' · ' + (kind === 'SCAN' ? 'Node ' : 'Bldg ') + '0' + number + ' · ' + time
+  return (
+    action +
+    ' · ' +
+    (kind === 'SCAN' ? 'Node ' : 'Bldg ') +
+    '0' +
+    number +
+    (upper ? ' ↑ 2F' : '') +
+    ' · ' +
+    time
+  )
 }
 export function setupEpisode(s, K, episode) {
   s[K.MAP_ID] = episode.map
-  s[K.ROUTE] = episode.index
+  s[K.STAGE] = episode.stage ?? 0
+  s[K.ROUTE] = episode.index + 5 * s[K.STAGE]
   s[K.GUARDS] = episode.guards
   s[K.TASK_COUNT] = episode.goals.length
   episode.goals.forEach(([kind, amount, room = 0], i) => s.set([K[kind], amount, room], K.TASKS + 3 * i))
+  s[K.UP_TASK] = episode.goals.findIndex((g) => g[4]) + 1
+  prepareWorld(s, K, episode)
+}
+
+// Each phase takes the squad through a new field layout. The episode's
+// original story objectives and command target form the final phase.
+const operations = [
+  ['Insertion', 'Read dispatch', 'Open route'],
+  ['First light', 'Cut perimeter power', 'Locate beacon'],
+  ['Silent approach', 'Clone pass', 'Trace guards'],
+  ['Lost contact', 'Restore comms', 'Decode distress'],
+  ['Counterwatch', 'Copy patrol log', 'Find blind spot'],
+  ['Side channel', 'Trace repeater', 'Upload key'],
+  ['Blackout', 'Trip switch', 'Reset grid'],
+  ['The informant', 'Collect evidence', 'Relay orders'],
+  ['Forward post', 'Recover orders', 'Patch radio'],
+  ['Interception', 'Track courier', 'Decrypt route'],
+  ['High ground', 'Locate observer', 'Signal squad'],
+  ['False trail', 'Plant decoy', 'Send diversion'],
+  ['Under pressure', 'Secure supplies', 'Call transport'],
+  ['Wiretap', 'Record channel', 'Trace command'],
+  ['Last defense', 'Open barrier', 'Lift lockdown'],
+  ['Infiltration', 'Steal clearance', 'Find entrance'],
+  ['Final approach', 'Trace target', 'Arm uplink'],
+]
+export function phase(ep, stage = 0) {
+  const base = episodes[ep.id ?? episodes.indexOf(ep)]
+  const id = episodes.indexOf(base)
+  if (stage === operations.length) return { ...base, id, stage, chapter: base.name }
+  const [chapter, a, b] = operations[stage],
+    seed = stage + base.index + base.map
+  const r = 1 + (seed % 4),
+    n = 1 + ((seed * 3) % 4)
+  const camera = (i) => ['DISABLE', 1, i + 1]
+  const officer = (i) => ['OFFICER', 1, i + 1]
+  const upstairs = [...hold(r, 6 + (stage % 4), a), true]
+  let goals
+  if (stage === 0)
+    goals = base.goals
+      .slice(0, 3)
+      .map((g, i) =>
+        g[0] === 'COMMAND'
+          ? camera(i)
+          : g[0] === 'REACH'
+            ? g
+            : [g[0], g[1], g[2], [a, 'Trace signal', b][i], g[4]],
+      )
+  else
+    switch ((stage + id) % 6) {
+      case 0:
+        goals = [camera(0), upstairs, scan(n, b, 6)]
+        break
+      case 1:
+        goals = [scan(n, a, 5), officer(1), [...hold(r, 8, b), true]]
+        break
+      case 2:
+        goals = [upstairs, camera(1), hold((r % 4) + 1, 8, b)]
+        break
+      case 3:
+        goals = [officer(0), hold(r, 7, a), scan(n, b, 7)]
+        break
+      case 4:
+        goals = [scan(n, a, 6), camera(1), [...hold(r, 9, b), true]]
+        break
+      default:
+        goals = [upstairs, scan(n, b, 5), officer(2)]
+    }
+  return { ...base, id, stage, chapter, goals: [...goals, ['EXTRACT', 1, r, 'Rally']] }
 }

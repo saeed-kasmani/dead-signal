@@ -1,3 +1,4 @@
+import { regions } from './world.js'
 import { describe } from './missions.js'
 import { guns } from './catalog.js'
 import { Vector3 } from 'three'
@@ -40,7 +41,7 @@ export function hud(canvas, s) {
               (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
       )
   }
-  function draw(dt, camera, yaw, touch, names, free, episode, route) {
+  function draw(dt, camera, yaw, touch, names, free, episode, route, kit) {
     c.clearRect(0, 0, W, H)
     const red = '#ff4142',
       white = '#f4f5f0',
@@ -128,8 +129,19 @@ export function hud(canvas, s) {
       const enemy = i < K.SLOTS
       const a = enemy ? K.ENEMIES + i * K.STRIDE : K.SUPPLY + (i - K.SLOTS) * 3
       if (enemy ? s[a + 3] <= 0 : s[a + 2] > 0) continue
-      const dx = s[a] - s[K.PX],
-        dz = s[a + (enemy ? 2 : 1)] - s[K.PZ]
+      const m = K.MARKS + 3 * i
+      const marked = episode && enemy && s[m] > 0
+      const dx = (marked ? s[m + 1] : s[a]) - s[K.PX],
+        dz = (marked ? s[m + 2] : s[a + (enemy ? 2 : 1)]) - s[K.PZ]
+      if (
+        episode &&
+        enemy &&
+        !marked &&
+        s[a + 4] === K.SOLDIER &&
+        !s[K.TACTICS + i * K.RECORD + K.VISIBLE] &&
+        Math.hypot(dx, dz) > 7
+      )
+        continue
       if (episode && Math.hypot(dx, dz) > 32) continue
       const angle = Math.atan2(dx, -dz) - yaw
       const l = Math.min(55, Math.hypot(dx, dz) * 2.45)
@@ -141,6 +153,16 @@ export function hud(canvas, s) {
           rect(u - 4, v - 1, 8, 3, '#7cffce')
           rect(u - 1, v - 4, 3, 9, '#7cffce')
         }
+        continue
+      }
+      if (marked) {
+        c.fillStyle = gold
+        c.beginPath()
+        c.moveTo(u, v - 5)
+        c.lineTo(u + 5, v)
+        c.lineTo(u, v + 5)
+        c.lineTo(u - 5, v)
+        c.fill()
         continue
       }
       const isBoss = s[a + 4] === 3
@@ -214,9 +236,50 @@ export function hud(canvas, s) {
       )
       text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
       const area = Math.max(0, Math.min(3, Math.floor((K.LONG_Z - s[K.PZ]) / 60)))
-      const district = ['CHECKPOINT', 'FREIGHT', 'UTILITIES', 'EVAC'][area]
-      rect(mid - 77, 85, 154, 23, dark)
-      text(pad(area + 1) + '  /  ' + district, mid, 101, 13, tint, 'center', 'Plex')
+      const district = regions[episode.map][area]
+      rect(mid - width / 2, 85, width, 24, dark)
+      text(
+        pad(episode.stage + 1) + '/' + K.STAGES + ' · ' + district.toUpperCase(),
+        mid,
+        102,
+        14,
+        tint,
+        'center',
+        'Plex',
+      )
+      let risk = 0
+      for (let i = 0; i < 4; i++) {
+        const b = K.CAMERAS + i * K.CAMERA_SIZE
+        if (!s[b + 2]) continue
+        risk = Math.max(risk, s[b + 3])
+        const dx = s[b] - s[K.PX],
+          dz = s[b + 1] - s[K.PZ]
+        if (Math.hypot(dx, dz) > 23) continue
+        const angle = Math.atan2(dx, -dz) - yaw
+        const r = Math.hypot(dx, dz) * 2.45
+        const u = rx + Math.sin(angle) * r,
+          v = ry - Math.cos(angle) * r
+        c.beginPath()
+        c.moveTo(u, v)
+        const dir = Math.atan2(s[b + 4], -1) - yaw - Math.PI / 2
+        c.arc(u, v, 20, dir - 0.65, dir + 0.65)
+        c.fillStyle = s[b + 3] ? '#ff453567' : '#ffb04340'
+        c.fill()
+        rect(u - 3, v - 3, 6, 6, gold)
+      }
+      if (risk || s[K.ALARM]) {
+        const raised = s[K.ALARM] > 0
+        rect(mid - 105, 113, 210, 25, dark)
+        text(
+          raised ? 'ALARM  /  BACKUP CALLED' : 'CAMERA  /  BREAK SIGHT',
+          mid,
+          130,
+          15,
+          raised ? red : gold,
+          'center',
+        )
+        rect(mid - 105, 137, 210 * (raised ? s[K.ALARM] / 9 : risk), 3, raised ? red : gold)
+      }
       const fraction = goal ? s[K.TASK_VALUE] / goal[1] : 0
       rect(mid - width / 2, 81, width, 3, '#fff4')
       rect(mid - width / 2, 81, (width * (index + fraction)) / episode.goals.length, 3, tint)
@@ -249,8 +312,11 @@ export function hud(canvas, s) {
           c.restore()
         }
         diamond(rx + l * Math.sin(angle), ry - l * Math.cos(angle), 6)
-        if (distance > (goal[0] === 'EXTRACT' ? 1.6 : 3) || goal[0] === 'COMMAND') {
-          const target = new Vector3(route.x, 1.0, route.z).project(camera)
+        if (
+          distance > (goal[0] === 'EXTRACT' ? 1.6 : 3) ||
+          ['COMMAND', 'DISABLE', 'OFFICER'].includes(goal[0])
+        ) {
+          const target = new Vector3(route.x, route.y, route.z).project(camera)
           const side = Math.sign(Math.sin(angle)) || 1
           const off = target.z > 1 || target.z < -1 || Math.abs(target.x) > (touch?.buttons ? 0.56 : 0.82)
           const u = off ? x + side * x * 0.56 : x + x * target.x
@@ -269,7 +335,7 @@ export function hud(canvas, s) {
           text(
             goal[0] === 'EXTRACT' && s[K.ONLINE] ? 'WAIT FOR SQUAD' : 'IN ZONE',
             mid,
-            106,
+            160,
             18,
             tint,
             'center',
@@ -333,6 +399,12 @@ export function hud(canvas, s) {
       }
     }
     const base = h - 29
+    const charge = Math.ceil(s[K.RECHARGE + s[K.SELF]])
+    if (episode && !touch) {
+      rect(w - 241, base - 90, 214, 26, dark)
+      text('G   /   ' + ['', 'PULSE', 'JAMMER', 'SUPPLY'][kit], w - 225, base - 72, 15, white)
+      text(charge ? charge + ' s' : 'READY', w - 42, base - 72, 15, charge ? gold : '#7cffce', 'right')
+    }
     if (s[K.CROUCH]) text('CROUCHED', 32, base - 73, 15, white, 'left', 'Plex')
     rect(27, base - 61, 192, 62, dark)
     rect(27, base - 61, 4, 62, red)
@@ -434,6 +506,7 @@ export function hud(canvas, s) {
     }
     if (touch) {
       for (const b of touch.buttons) {
+        if (b.label === 'KIT' && !episode) continue
         const action = b.action ?? b.label
         const stick = b.label === 'MOVE' ? touch.stick : null
         const active =
@@ -457,7 +530,14 @@ export function hud(canvas, s) {
           if (s[K.SPRINT]) text('SPRINT', u, v - r - 9, 16, '#7cf4e3', 'center')
         } else {
           const font = Math.max(10, Math.min(19, b.r * 0.42)) / R
-          text(action, u, v + font * 0.34, font, white, 'center')
+          text(
+            action === 'KIT' && charge ? charge + 's' : action,
+            u,
+            v + font * 0.34,
+            font,
+            white,
+            'center',
+          )
         }
       }
     }

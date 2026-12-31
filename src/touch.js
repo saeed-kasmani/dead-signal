@@ -12,6 +12,7 @@ const names = {
   LOAD: 'Reload',
   SWAP: 'Swap',
   JUMP: 'Jump',
+  KIT: 'Field kit',
   DUCK: 'Crouch',
   II: 'Pause',
   SCORES: 'Scores',
@@ -31,6 +32,7 @@ function defaults(w, h) {
     { x: w - inset + 15, y: h - bottom - 68, r: 22, label: 'LOAD' },
     { x: w - inset - 37, y: h - bottom - 65, r: 22, label: 'SWAP' },
     { x: vertical ? inset : w - inset - 91, y: h - bottom - 59, r: 22, label: 'JUMP' },
+    { x: vertical ? inset + 60 : inset, y: h - bottom - 60, r: 22, label: 'KIT' },
     { x: inset + 61, y: h - bottom + 6, r: 22, label: 'DUCK' },
     { x: w - 40, y: top, r: 22, label: 'II' },
     { x: w - 93, y: top, r: 22, label: 'SCORES' },
@@ -228,11 +230,12 @@ export function touchLayout() {
     dialog.showModal()
     render()
   }
-  function hit(x, y) {
+  function hit(x, y, campaign) {
     // Prefer the closest center when two enlarged targets overlap.
     let nearest,
       distance = Infinity
     for (const b of buttons) {
+      if (b.label === 'KIT' && !campaign) continue
       const d = Math.hypot(b.x - x, b.y - y)
       if (d <= b.r + 7 && d < distance) {
         nearest = b

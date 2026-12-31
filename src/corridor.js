@@ -1,3 +1,5 @@
+import * as T from 'three'
+import { road, kinds, regions } from './world.js'
 import { floor, paint, barrier, wall } from './surfaces.js'
 const K = STATE_OFFSETS
 
@@ -11,7 +13,12 @@ export function corridor(g, s, api, accent) {
     steel = paint(0x75858b),
     yellow = paint(0xe5a731)
   const stripe = paint(0xd8d1bb),
-    glass = paint(0x233a47, 0.16, 0.5),
+    glass = new T.MeshStandardMaterial({
+      color: 0x304851,
+      metalness: 0.69,
+      roughness: 0.15,
+      envMapIntensity: 1.35,
+    }),
     tire = 0x171a1b
   const lamp = flat(0xffe5ae),
     red = flat(0xff4b31),
@@ -19,7 +26,7 @@ export function corridor(g, s, api, accent) {
   const asphalt = floor.clone()
   asphalt.color.set(id === 2 || id === 7 ? 0x909ca6 : id === 1 || id === 8 ? 0x9a8164 : 0x46494b)
   const paintwork = [0x575e47, 0x786a50, 0x465866, 0x9b5337].map((color) => paint(color))
-  const signs = ['CHECKPOINT', 'FREIGHT', 'UTILITIES', 'EVAC']
+  const signs = regions[id]
   const serial = label('DS  708', '#1b2021', '#ede5c8', 128)
   const chevron = label('› › › ›', '#171a1c', '#ffc245', 190)
   function truck(o, coat) {
@@ -81,113 +88,409 @@ export function corridor(g, s, api, accent) {
     cyl(o, dark, 0, 17, 0, 0.11, 5)
     cyl(o, red, 0, 19.5, 0, 0.15, 0.38)
   }
-  for (let i = 0; i < 4; i++) {
-    const z = 90 - i * 60
-    const coat = paintwork[(id + i + s[K.ROUTE]) % 4]
-    const lane = i === 1 ? 2 : i === 2 ? -3 : 0
-    decal(g, asphalt, lane, 0.009, z, 10, 60, true)
-    if (i !== 0) decal(g, asphalt, 0, 0.013, z + (i === 1 ? 6 : i === 2 ? -9 : 12), 72, 7, true)
-    for (let k = -29; k < 30; k += 5) box(g, stripe, lane, 0.022, z + k, 0.092, 0.008, 2)
-    for (const dir of [-1, 1]) {
-      box(g, stripe, lane + 4.66 * dir, 0.021, z, 0.095, 0.008, 60)
-      for (let k = -25; k <= 25; k += 10) box(g, yellow, lane + 4.37 * dir, 0.022, z + k, 0.14, 0.009, 6)
-    }
-    const b = 56 + i * 20
-    for (let j = 0; j < 20; j++) {
-      const a = K.COVER + 5 * (b + j)
-      const o = group(g, s[a], 0, s[a + 1])
-      const w = s[a + 2] * 2,
-        d = s[a + 3] * 2,
-        h = s[a + 4]
-      if (j < 2) {
-        if (j === 1) o.rotation.y = Math.PI
-        truck(o, coat)
-      } else if (j <= 6 || j === 14) {
-        box(o, concrete, 0, h * 0.49, 0, w, h * 0.98, d * 0.74)
-        box(o, concrete, 0, 0.18, 0, w, 0.36, d)
-        box(o, yellow, 0, h - 0.08, 0, w + 0.035, 0.16, d * 0.78)
-        for (let u = 0.25 - w / 2; u < w / 2; u += 0.6) box(o, dark, u, h - 0.08, 0, 0.29, 0.17, d * 0.8)
-      } else if (j >= 8 && j <= 11) {
-        if (i === 2 && j !== 9) {
-          box(o, concrete, 0, h * 0.5, 0, w, h, d)
-          for (const dir of [-1, 1]) {
-            const r = Math.min(w * 0.45, d * 0.23)
-            cyl(o, steel, 0, h + 2, dir * d * 0.24, r, 4.1, 18)
-            for (const y of [h + 0.34, h + 2.4, h + 3.93])
-              cyl(o, yellow, 0, y, dir * d * 0.24, r + 0.06, 0.14, 18)
-          }
-        } else if (i === 1 && j !== 9) {
-          for (let k = 0; k < 3; k++) {
-            box(o, paintwork[(j + k) % 4], 0, ((k + 0.5) * h) / 3, 0, w, h / 3 - 0.04, d)
-            for (let y of [0, h / 3 - 0.1]) box(o, dark, 0, (k * h) / 3 + y, 0, w + 0.1, 0.1, d + 0.12)
-          }
-          for (let u = 0.26 - d / 2; u < d / 2; u += 0.54) box(o, steel, 0, h / 2, u, w + 0.1, h, 0.076)
-        } else depot(o, w, d, h, coat)
-        if (j === 10 && i !== 1) tower(group(o, 0, h, 0))
-      } else if (j === 7) {
-        box(o, concrete, 0, h / 2, 0, w, h, d)
-        box(o, glass, 0, h * 0.68, 0, w + 0.05, 0.98, d + 0.05)
-        box(o, dark, 0, h, 0, w + 0.6, 0.23, d + 0.6)
-        for (let side of [-1, 1]) box(o, steel, side * (w / 2 - 0.07), h / 2, 0, 0.14, h, d + 0.1)
-        if (i === 0 || i === 3) {
-          box(o, dark, 0, h + 3, 0, w * 0.78, 6, d * 0.78)
-          box(o, glass, 0, h + 5.1, 0, w * 0.81, 1.42, d * 0.8)
-          box(o, steel, 0, h + 6, 0, w + 0.55, 0.25, d + 0.55)
-          box(o, lit, 0, h + 5.82, 0, w + 0.5, 0.09, d + 0.5)
-        }
-      } else if (j === 16 || j === 17) {
-        box(o, wall, 0, h / 2, 0, w, h, d)
-        box(o, dark, 0, h, 0, w, 0.24, d + 0.15)
-        decal(o, chevron, 0, 2.2, d / 2 + 0.02, 2.86, 0.87)
-        for (let u = -5; u < 6; u += 2) box(o, concrete, u, h / 2, 0, 0.28, h, d + 0.14)
-      } else {
-        box(o, coat, 0, h / 2, 0, w, h, d)
-        for (let dir of [-1, 1]) box(o, dark, w * 0.38 * dir, h / 2, 0, 0.14, h + 0.04, d + 0.05)
-        for (let y of [0.12, h - 0.12]) box(o, steel, 0, y, 0, w + 0.04, 0.13, d + 0.08)
+  const { mesh } = api
+  const leaf = new T.DodecahedronGeometry(1, 0)
+  const green = [0x193a28, 0x30563a, 0x4d6732, 0x6f813d]
+  const natural = [1, 5, 7, 8].includes(id)
+  const rock = id === 8 ? 0xa95e3c : id === 5 ? 0x455243 : 0x77818b
+  const slate = paint(0x434b51)
+  function mass(o, m, x, y, z, w, h, d) {
+    const piece = mesh(o, leaf, m, x, y, z)
+    piece.scale.set(w, h, d)
+    piece.rotation.y = x + z * 3
+    return piece
+  }
+  // Layer irregular sprays of leaves around a shadow-casting canopy.
+  // Reuse one cutout per palette across all trees in the district.
+  const crown = api.texture(256, 256, (c) => {
+    let seed = 137
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 105; i++) {
+      const a = rand() * Math.PI * 2,
+        r = Math.sqrt(rand()) * 103
+      const x = 128 + Math.cos(a) * r,
+        y = 128 + Math.sin(a) * r
+      const bright = 42 + Math.floor((1 - y / 256) * 31 + rand() * 19)
+      for (let j = 0; j < 31; j++) {
+        c.fillStyle = 'hsl(' + (74 + Math.floor(rand() * 45)) + ' 22% ' + (bright - rand() * 21) + '%)'
+        c.beginPath()
+        c.ellipse(
+          x + rand() * 34 - 17,
+          y + rand() * 34 - 17,
+          2 + rand() * 5,
+          1 + rand() * 2,
+          rand() * 3,
+          0,
+          Math.PI * 2,
+        )
+        c.fill()
       }
     }
-    // Gantry, loading bridge, hot service pipes, then a marked landing pad.
-    const entry = group(g, 0, 0, z + 21)
-    const title = label('0' + (i + 1) + '   /   ' + signs[i], '#1c333a', '#f9e7bb', 94)
-    const left = K.COVER + (b + 8) * 5,
-      right = K.COVER + (b + 10) * 5
-    const a = s[left],
-      c = s[right]
-    if (i === 2) {
-      for (const dz of [-1, 0, 1]) rod(entry, dz ? steel : coat, vec(a, 8, dz - 3), vec(c, 8, dz - 3), 0.42)
-      for (const x of [-4, 4]) {
+  })
+  const fronds = [0x729352, 0x628659, 0x87a955].map(
+    (color) =>
+      new T.MeshStandardMaterial({
+        map: crown,
+        color,
+        alphaTest: 0.45,
+        roughness: 0.9,
+        side: T.DoubleSide,
+      }),
+  )
+  const sheet = new T.PlaneGeometry()
+  function tree(o, h, pine, r) {
+    mesh(o, new T.CylinderGeometry(0.126, 0.39, h * 0.76, 9), 0x473727, 0, h * 0.38, 0)
+    for (let k = 0; k < 4; k++) {
+      const a = r + k * 1.57
+      rod(o, 0x473727, vec(0, 0.816, 0), vec(Math.sin(a) * 0.69, 0, Math.cos(a) * 0.69), 0.122)
+      const bush = mesh(o, sheet, fronds[k % 3], Math.cos(a) * 0.83, 0.34, Math.sin(a) * 0.83)
+      bush.scale.set(1.67, 1.08, 1)
+      bush.rotation.y = a
+    }
+    if (pine) {
+      for (let k = 0; k < 5; k++) {
+        const size = h * (0.26 - k * 0.033)
+        mesh(o, new T.ConeGeometry(size * 0.75, h * 0.39, 9), green[k % 2], 0, h * (0.37 + 0.123 * k), 0)
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + r + k * 1.6
+          const limb = mesh(
+            o,
+            sheet,
+            fronds[(i + k) % 3],
+            Math.sin(a) * size * 0.61,
+            h * (0.253 + 0.123 * k),
+            Math.cos(a) * size * 0.61,
+          )
+          limb.scale.set(size * 1.45, size * 1.24, 1)
+          limb.rotation.set(-1.04, a, 0, 'YXZ')
+        }
+        mesh(o, new T.ConeGeometry(size * 0.66, h * 0.35, 9), 0xcfdfed, 0, h * (0.405 + 0.123 * k), 0)
+      }
+    } else {
+      for (let k = 0; k < 8; k++) {
+        const x = Math.cos(k * 2.4 + r) * (1 + (k % 3) * 0.62),
+          z = Math.sin(k * 2.4 + r) * (1 + (k % 3) * 0.62)
+        const y = h * (0.59 + 0.08 * (k % 4))
+        rod(o, 0x594435, vec(0, y * 0.62, 0), vec(x, y, z), 0.12)
+        mass(o, green[(k + r) % 4], x, y, z, 1.15, 1.18 + (k % 2) * 0.29, 1.13)
+        for (let j = 0; j < 3; j++) {
+          const card = mesh(o, sheet, fronds[(r + k) % 3], x, y, z)
+          card.scale.set(4.75, 4.25 + (k % 2) * 0.5, 1)
+          card.rotation.set((j - 1) * 0.62, j * 1.04 + r + k, k * 0.68)
+        }
+      }
+    }
+    for (let k = 0; k < 6; k++)
+      mass(
+        o,
+        pine ? 0xd8e7ec : green[(k + r) % 4],
+        Math.sin(k) * 0.73,
+        0.14,
+        Math.cos(k) * 0.7,
+        0.65,
+        0.25,
+        0.6,
+      )
+  }
+  // Cross sections taper the fenders, windscreen and rear glass. Keep the
+  // outer dimensions inside the two by 4.4 metre collision footprint.
+  function shell(o, m, sections) {
+    const shape = new T.BoxGeometry(2, 1, 2, 1, sections.length - 1, 1)
+    const pos = shape.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const [y, x, back, front] = sections[Math.round((pos.getY(i) + 0.5) * (sections.length - 1))]
+      pos.setXYZ(i, x * pos.getX(i), y, pos.getZ(i) < 0 ? back : front)
+    }
+    shape.computeVertexNormals()
+    mesh(o, shape, m, 0, 0, 0)
+  }
+  function vehicle(o, coat, wagon) {
+    const rear = wagon ? -1.6 : -1.05
+    shell(o, dark, [
+      [0.26, 0.81, -2, 2],
+      [0.44, 0.986, -2.17, 2.18],
+    ])
+    shell(o, coat, [
+      [0.41, 0.96, -2.15, 2.17],
+      [0.78, 0.994, -2.19, 2.18],
+      [0.96, 0.91, -2.05, 1.28],
+    ])
+    shell(o, glass, [
+      [0.95, 0.916, -1.87, 1.21],
+      [1.42, 0.78, rear, 0.52],
+    ])
+    shell(o, coat, [
+      [1.4, 0.81, rear - 0.05, 0.56],
+      [1.49, 0.76, rear + 0.08, 0.44],
+    ])
+    box(o, dark, 0, 0.64, 2.184, 0.94, 0.25, 0.044)
+    for (let i = 0; i < 3; i++) box(o, steel, 0, 0.58 + i * 0.07, 2.209, 0.88, 0.018, 0.02)
+    decal(o, serial, 0, 0.466, 2.214, 0.52, 0.14)
+    decal(o, serial, 0, 0.607, -2.2, 0.52, 0.14).rotation.y = Math.PI
+    for (const side of [-1, 1]) {
+      const x = side * 0.98
+      for (const z of [-1.38, 1.38]) {
+        cyl(o, dark, x * 0.96, 0.403, z, 0.435, 0.135, 18).rotation.z = Math.PI / 2
+        cyl(o, tire, x, 0.382, z, 0.382, 0.157, 20).rotation.z = Math.PI / 2
+        cyl(o, steel, x * 1.08, 0.382, z, 0.237, 0.035, 14).rotation.z = Math.PI / 2
+        cyl(o, dark, x * 1.105, 0.382, z, 0.128, 0.023, 12).rotation.z = Math.PI / 2
+      }
+      for (const [from, to] of [
+        [-1.86, rear],
+        [-0.31, -0.31],
+        [1.2, 0.51],
+      ])
+        rod(o, coat, vec(side * 0.916, 0.953, from), vec(side * 0.788, 1.417, to), 0.047)
+      box(o, dark, x, 0.61, -0.31, 0.04, 0.55, 0.02)
+      for (const z of [0.07, -1.05]) box(o, steel, x, 0.843, z, 0.046, 0.037, 0.22)
+      box(o, coat, x * 1.04, 1.027, 0.89, 0.215, 0.112, 0.186)
+      box(o, lamp, side * 0.721, 0.751, 2.177, 0.394, 0.113, 0.043)
+      box(o, red, side * 0.751, 0.735, -2.181, 0.35, 0.155, 0.045)
+      if (wagon) box(o, steel, side * 0.646, 1.512, -0.52, 0.048, 0.045, 1.76)
+    }
+  }
+  const plaster = barrier.clone()
+  plaster.color.set(0xeec59d)
+  const shutter = paint(0x426b62)
+  const lightWindow = new T.MeshStandardMaterial({ color: 0x93836e, emissive: 0x694630, roughness: 0.32 })
+  const shops = ['PHARMACY', 'BOOKS', 'CAFE', 'GROCERY'].map((title) =>
+    label(title, '#16363b', '#f9e6c7', 118),
+  )
+  const paths = road(id, s[K.ROUTE])
+  const roadbed = asphalt.clone()
+  if (natural) roadbed.color.set(id === 7 ? 0xbbc8cc : 0x916f4e)
+  const width = natural ? 4.6 : id === 6 ? 12 : 8
+  for (let i = 1; i < paths.length; i++) {
+    const [x, z] = paths[i - 1],
+      [u, v] = paths[i],
+      len = Math.hypot(x - u, z - v)
+    const street = group(g, (x + u) / 2, 0, (z + v) / 2)
+    street.rotation.y = Math.atan2(x - u, z - v)
+    decal(street, roadbed, 0, 0.009 + i * 0.0005, 0, width, len + 1, true)
+    if (!natural) {
+      for (let k = -len / 2 + 2; k < len / 2; k += 5) box(street, stripe, 0, 0.021, k, 0.09, 0.01, 2.05)
+      for (const side of [-1, 1]) {
+        box(street, yellow, side * (width / 2 - 0.34), 0.021, 0, 0.1, 0.01, len)
+        if (id === 6 || id === 0) {
+          box(street, concrete, side * (width / 2 + 1.1), 0.016, 0, 2.15, 0.03, len)
+          for (let j = -3; j <= 3; j++)
+            box(
+              street,
+              stripe,
+              side * width * 0.24,
+              0.022,
+              j * 0.84 + len * 0.29,
+              width * 0.43,
+              0.009,
+              0.48,
+            )
+        }
+      }
+    }
+  }
+  if (id === 0 || id === 6) {
+    for (let z of [-60, 0, 60]) decal(g, asphalt, 0, 0.017, z, 72, 7, true)
+  }
+  const canvas = paint(0x676848),
+    tile = id === 7 ? 0xdce6eb : 0x974c32
+  const signsMat = signs.map((name) => label(name.toUpperCase(), '#13262e', '#eae5cf', 113))
+  const cafe = label(id === 6 ? 'METRO' : 'MARKET', '#15363f', '#7ef6ff', 135)
+  const textile = paint(0xb15e39)
+  for (let j = 56; j < K.BOXES; j++) {
+    const k = K.COVER + j * 5,
+      type = kinds[s[K.PROPS + j]]
+    if (!type) continue
+    const o = group(g, s[k], 0, s[k + 1]),
+      w = s[k + 2] * 2,
+      d = s[k + 3] * 2,
+      h = s[k + 4],
+      coat = paintwork[(j + id) % 4]
+    const sector = Math.floor((j - 56) / 35)
+    if (type === 'tree' || type === 'pine') {
+      tree(o, h, type === 'pine', j)
+      continue
+    }
+    if (type === 'rock') {
+      mass(o, rock, 0, h * 0.35, 0, w * 0.59, h * 0.72, d * 0.56)
+      mass(o, id === 8 ? 0xc07d51 : rock, w * 0.28, 0.37, d * 0.33, w * 0.32, h * 0.43, d * 0.38)
+      continue
+    }
+    if (type === 'truck') {
+      truck(o, coat)
+      continue
+    }
+    if (type === 'car') {
+      if (j % 3 === 0) o.rotation.y = Math.PI
+      vehicle(o, coat, j % 2 === 0)
+      continue
+    }
+    if (type === 'city' || type === 'neon' || type === 'house') {
+      const village = type === 'house'
+      box(o, village ? plaster : wall, 0, h / 2, 0, w, h, d)
+      box(o, slate, 0, h, 0, w + 0.4, 0.28, d + 0.32)
+      if (village) {
+        for (const sign of [-1, 1])
+          box(o, tile, 0, h + 0.87, sign * d * 0.27, w + 0.52, 0.2, d * 0.64).rotation.x = sign * 0.44
+        box(o, tile, 0, h + 1.7, 0, w + 0.48, 0.24, 0.35)
         for (const side of [-1, 1]) {
-          rod(g, steel, vec(x + side * 0.57, 3, z), vec(x + side * 0.57, 7.88, z), 0.39)
-          rod(
-            g,
-            side < 0 ? yellow : coat,
-            vec(x + side * 0.57, 7.88, z),
-            vec(x + side * 0.57, 7.88, z + 18),
-            0.39,
+          for (let i = 1; i < 10; i++) {
+            box(o, 0x894435, 0, h + 1.745 - i * 0.165, side * i * 0.358, w + 0.51, 0.082, 0.12).rotation.x =
+              side * 0.44
+          }
+        }
+        box(o, slate, 2, h + 2.45, 0.22, 0.8, 0.15, 0.93)
+        box(o, wall, 2, h + 1.3, 0.22, 0.62, 2.25, 0.73)
+      } else {
+        box(o, steel, -1, h + 0.63, 0, 3.1, 1.2, 2.4)
+        if (j % 6 === 0) tower(group(o, 1, h, 0))
+      }
+      for (let face = 0; face < 4; face++) {
+        const f = group(o)
+        f.rotation.y = (face * Math.PI) / 2
+        const span = face % 2 ? d : w,
+          z = (face % 2 ? w : d) / 2 + 0.03
+        box(f, coat, 0, 1.66, z, 1.53, 3.28, 0.06)
+        box(f, glass, 0, 2.06, z + 0.05, 1.17, 1.53, 0.047)
+        box(f, steel, 0.56, 1.29, z + 0.112, 0.045, 0.37, 0.08)
+        box(f, concrete, 0, 0.142, z + 0.199, 1.87, 0.28, 0.39)
+        box(f, concrete, 0, 0.28, z, span, 0.56, 0.13)
+        if (face % 2 === 0) {
+          const drain = span * 0.449
+          cyl(f, steel, drain, h * 0.5, z + 0.12, 0.065, h, 7)
+          for (let t = 1; t < h; t += 3.13) box(f, dark, drain, t, z + 0.12, 0.19, 0.08, 0.19)
+        }
+        for (let y = 1.97; y < h - 0.45; y += 3.13) {
+          for (let q = -1; q <= 1; q++) {
+            if (y < 3 && !q) continue
+            const x = q * span * 0.318
+            box(f, dark, x, y, z, 1.74, 1.64, 0.08)
+            box(
+              f,
+              (j + q + face + Math.floor(y)) % 6 === 0 ? (id === 6 ? lit : lightWindow) : glass,
+              x,
+              y,
+              z + 0.05,
+              1.49,
+              1.45,
+              0.06,
+            )
+            box(f, steel, x, y, z + 0.11, 0.065, 1.48, 0.06)
+            box(f, village ? tile : concrete, x, y - 0.84, z + 0.1, 1.97, 0.14, 0.34)
+            box(f, steel, x, y + 0.35, z + 0.116, 1.47, 0.046, 0.065)
+            if (village) {
+              for (const dir of [-1, 1]) box(f, shutter, x + dir * 1.034, y, z + 0.064, 0.344, 1.58, 0.109)
+            } else if (y > 3 && q === 0 && (j + face) % 3 === 1) {
+              box(f, concrete, 0, y - 1.03, z + 0.372, 3.29, 0.18, 0.83)
+              box(f, dark, 0, y - 0.2, z + 0.77, 3.29, 0.08, 0.09)
+              for (let v = -4; v <= 4; v++) box(f, steel, v * 0.39, y - 0.618, z + 0.77, 0.04, 0.826, 0.048)
+            }
+          }
+          if (!village) box(f, steel, 0, y + 1.04, z, span, 0.18, 0.28)
+        }
+        if (face === 0 || face === 2) {
+          box(f, coat, 0, 3.14, z + 0.56, span, 0.18, 1.21)
+          decal(
+            f,
+            village ? signsMat[sector] : id === 6 ? cafe : shops[(j + face) % 4],
+            0,
+            3.14,
+            z + 1.2,
+            3.7,
+            0.72,
           )
         }
       }
-    } else if (i === 1) {
-      box(entry, dark, 0, 7.3, -3, 55, 2.65, 4)
-      box(entry, glass, 0, 7.5, -3, 55, 1.52, 4.1)
-      for (let x = -26; x < 27; x += 2) box(entry, steel, x, 7.45, -3, 0.14, 2.45, 4.18)
-    } else if (i === 3) {
-      const pad = group(g, 0, 0.032, z + 12)
-      cyl(pad, asphalt, 0, 0, 0, 8, 0.009, 48)
-      for (let j = 0; j < 40; j++) {
-        const p = group(pad)
-        p.rotation.y = (j * Math.PI) / 20
-        box(p, yellow, 0, 0.01, 6.8, 1.09, 0.01, 0.32)
-      }
-      for (const dir of [-1, 1]) box(pad, stripe, dir * 1.4, 0.01, 0, 0.63, 0.012, 5.6)
-      box(pad, stripe, 0, 0.01, 0, 3, 0.013, 0.6)
+      continue
     }
-    for (let dir of [-1, 1]) box(entry, steel, dir * 26, 5.1, -2, 0.21, 2.52, 0.19)
-    for (let h of [5.5, 6.25]) box(entry, steel, 0, h, -2, 54, 0.12, 0.24)
-    for (let x = -26; x < 27; x += 2) rod(entry, steel, vec(x, 5.5, -2), vec(x + 1.85, 6.25, -2), 0.045)
-    box(entry, dark, 0, 5.92, -1.82, 7.4, 1.63, 0.24)
-    decal(entry, title, 0, 5.95, -1.68, 7.26, 1.49)
-    box(entry, lit, 0, 5.1, -1.82, 7.4, 0.08, 0.26)
-    for (const x of [-11, 11]) box(entry, lamp, x, 5.42, -2, 2.4, 0.09, 0.36)
+    if (type === 'market' || type === 'tent') {
+      box(o, type === 'tent' ? canvas : 0x926843, 0, h * 0.4, 0, w, h * 0.8, d)
+      for (const side of [-1, 1]) {
+        box(
+          o,
+          type === 'tent' ? canvas : textile,
+          0,
+          h * 0.93,
+          side * d * 0.25,
+          w + 0.32,
+          0.21,
+          d * 0.62,
+        ).rotation.x = side * 0.34
+        for (let n = -2; n <= 2; n++)
+          box(o, side < 0 ? coat : stripe, n * w * 0.21, h * 0.54, side * (d / 2 + 0.03), 0.08, h, 0.06)
+        decal(o, signsMat[sector], 0, 1.45, side * (d / 2 + 0.1), 2.55, 0.64).rotation.y =
+          side < 0 ? Math.PI : 0
+      }
+      continue
+    }
+    if (type === 'shed' || type === 'hangar' || type === 'kiosk') {
+      depot(o, w, d, h, coat)
+      if (type === 'hangar') {
+        for (let n = 0; n <= 9; n++) {
+          const angle = (n * Math.PI) / 9
+          box(
+            o,
+            canvas,
+            Math.cos(angle) * w * 0.47,
+            h + Math.sin(angle) * 2,
+            0,
+            w * 0.19,
+            0.28,
+            d + 0.4,
+          ).rotation.z = angle - Math.PI / 2
+        }
+      }
+      continue
+    }
+    if (type === 'tank' || type === 'stack') {
+      cyl(o, steel, 0, h / 2, 0, w / 2, h, 20)
+      for (let i = 0; i < 5; i++)
+        cyl(o, i % 2 ? yellow : dark, 0, h * (0.08 + 0.22 * i), 0, w / 2 + 0.04, 0.17, 20)
+      for (let i = 0; i < h; i += 0.43) box(o, dark, 0, i, d / 2 + 0.1, 0.62, 0.05, 0.1)
+      continue
+    }
+    if (type === 'log' || type === 'pipe') {
+      if (d > w) o.rotation.y = Math.PI / 2
+      for (let n = 0; n < (type === 'log' ? 1 : 3); n++)
+        cyl(
+          o,
+          n === 0 && type === 'log' ? 0x664932 : steel,
+          0,
+          0.44 + n * 0.68,
+          0,
+          0.47,
+          Math.max(w, d),
+        ).rotation.z = Math.PI / 2
+      continue
+    }
+    box(
+      o,
+      type === 'cargo' ? coat : type === 'arch' || type === 'wall' ? 0xc78c68 : concrete,
+      0,
+      h / 2,
+      0,
+      w,
+      h,
+      d,
+    )
+    if (type === 'cargo') {
+      for (let v = 0.12 - d / 2; v < d / 2; v += 0.34) box(o, coat, 0, h / 2, v, w + 0.12, h, 0.1)
+      for (let u = 0.12 - w / 2; u < w / 2; u += 0.34) box(o, coat, u, h / 2, 0, 0.1, h, d + 0.12)
+      for (const y of [0.1, h - 0.1]) box(o, steel, 0, y, 0, w + 0.16, 0.14, d + 0.16)
+      decal(o, serial, 0, 1, d / 2 + 0.12, 1.44, 0.46)
+    } else if (type === 'watch' || type === 'crane') {
+      box(o, glass, 0, h - 0.95, 0, w + 0.08, 1.32, d + 0.1)
+      box(o, dark, 0, h, 0, w + 0.7, 0.33, d + 0.7)
+      tower(group(o, 0, h, 0))
+      if (type === 'crane') box(o, yellow, 0, h + 12, 0, 24, 1.1, 1.5)
+    } else if (type === 'dish') {
+      cyl(o, steel, 0, h + 1, 0, 0.44, 2.2)
+      mesh(o, new T.SphereGeometry(3, 16, 8, 0, Math.PI * 2, 0, 1.16), stripe, 0, h + 1, 0).rotation.x = 1
+    } else if (type === 'arch') {
+      for (const dir of [-1, 1]) cyl(o, 0xc69167, dir * 1.35, h + 2, 0, 0.57, 4.2)
+      box(o, 0xc98e6a, 0, h + 4.26, 0, 4.5, 0.71, 1.94)
+    } else {
+      box(o, type === 'wall' ? tile : yellow, 0, h, 0, w + 0.09, 0.12, d + 0.08)
+      if (type === 'barrier') decal(o, chevron, 0, 0.71, d * 0.5 + 0.02, Math.min(w, 2.74), 0.42)
+    }
   }
 }

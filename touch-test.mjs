@@ -25,7 +25,7 @@ try {
   assert.equal(await page.locator('#autoFire').count(), 0)
   for (const id of ['aimAssist', 'autoSprint']) assert.ok(await page.isChecked('#' + id))
   await tap('editTouch')
-  assert.equal(await page.locator('#padTargets button').count(), 11)
+  assert.equal(await page.locator('#padTargets button').count(), 12)
   await touch('touchStart', { x: 72, y: 279, id: 1 })
   await touch('touchMove', { x: 170, y: 182, id: 1 })
   await touch('touchEnd')

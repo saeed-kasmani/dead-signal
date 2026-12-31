@@ -8,7 +8,12 @@ const ranges = [
   [K.BREAK_TIME, K.INVULN],
   [K.WINNER, K.WINNER + 1],
   [K.TEAM_SCORE, K.TEAM_SCORE + 2],
-  [K.ENEMIES, K.BOLTS + 32 * 8],
+  [K.ENEMIES, K.ENEMIES + K.SLOTS * K.STRIDE],
+  [K.BOLTS, K.BOLTS + 32 * 8],
+  [K.CAMERAS, K.CALLOUTS + 1],
+  [K.LOOK, K.LOOK + K.SLOTS * 3],
+  [K.RECHARGE, K.MARKS + 3 * K.SLOTS],
+  [K.COVER, K.COVER + 20],
   [K.SUPPLY, K.AVATARS + K.MAX_PLAYERS * K.STRIDE],
   [K.TACTICS, K.TACTICS + K.SLOTS * K.RECORD],
   [K.PLAYERS, slot(K.MAX_PLAYERS)],
@@ -64,7 +69,7 @@ export function applyFrame(s, id, buffer) {
 // Data channels carry only controls upstream. Keep short taps until the
 // next host tick, even when press and release arrive together.
 export function controls(link, buffer) {
-  if (buffer.byteLength !== (1 + K.LOWER - K.STRAFE) * 4) return
+  if (buffer.byteLength !== (2 + K.LOWER - K.STRAFE) * 4) return
   const input = new Float32Array(buffer)
   if (!input.every(Number.isFinite)) return
   const at = (k) => input[k - K.STRAFE]
@@ -79,8 +84,9 @@ export function controls(link, buffer) {
     if (value && [K.JUMP, K.TRIGGER, K.LOAD, K.SELECT].includes(k)) link.taps[k] = value
     input[k - K.STRAFE] = value
   }
+  if ([1, 2, 3].includes(input.at(-2))) link.taps[K.GEAR] = input.at(-2)
   link.seq = input.at(-1)
-  link.input = input.subarray(0, -1)
+  link.input = input.subarray(0, -2)
   link.lastInput = performance.now()
 }
 export function feed(s, link) {
@@ -91,6 +97,7 @@ export function feed(s, link) {
     link.taps = {}
     return
   }
+  s[p + K.GEAR] = link.taps[K.GEAR] || 0
   s[p + K.INPUT_ACK] = link.seq
   s.set(link.input, p + K.STRAFE)
   for (const k of [K.JUMP, K.LOAD, K.SELECT, K.TRIGGER]) {
@@ -104,8 +111,9 @@ export function feed(s, link) {
 export function prediction(s) {
   const history = []
   function sample(seq) {
-    const packet = new Float32Array(K.LOWER - K.STRAFE + 1)
+    const packet = new Float32Array(K.LOWER - K.STRAFE + 2)
     packet.set(s.subarray(K.STRAFE, K.LOWER))
+    packet[packet.length - 2] = s[K.GEAR]
     packet[packet.length - 1] = seq
     history.push(packet)
     if (history.length > 12) history.shift()
@@ -120,7 +128,7 @@ export function prediction(s) {
     }
     const current = s.slice(K.STRAFE, K.LOWER)
     for (const input of history) {
-      s.set(input.subarray(0, -1), K.STRAFE)
+      s.set(input.subarray(0, -2), K.STRAFE)
       predict()
     }
     s.set(current, K.STRAFE)

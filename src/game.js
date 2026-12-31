@@ -1,6 +1,7 @@
+import { checkpoint, restore, saveRun, clearRun } from './checkpoints.js'
 import { phoneOrientation } from './landscape-mode.js'
 import { campaign } from './campaign.js'
-import { episodes, series, describe, setupEpisode } from './missions.js'
+import { episodes, series, describe, setupEpisode, phase } from './missions.js'
 import { gyroscope } from './gyro.js'
 import { touchLayout } from './touch.js'
 import { rooms } from './rooms.js'
@@ -49,6 +50,7 @@ let cfg = {
   map: 0,
   gun: 0,
   level: 0,
+  fieldKit: 1,
   sens: 100,
   autoSprint: true,
   aimAssist: true,
@@ -168,6 +170,7 @@ document.addEventListener('fullscreenchange', () =>
 for (const id of [
   'sens',
   'level',
+  'fieldKit',
   'gain',
   'motion',
   'blood',
@@ -190,6 +193,7 @@ for (const id of [
   input.oninput = () => {
     update()
     save()
+    if (id === 'fieldKit') kitHint()
     if (id === 'gain') {
       sound.start()
       sound.click()
@@ -197,6 +201,12 @@ for (const id of [
   }
   update()
 }
+function kitHint() {
+  $('kitTip').textContent = ['', 'Mark threats · 26 m', 'Blind cameras · 18 s', 'Heal & resupply · 9 m'][
+    cfg.fieldKit
+  ]
+}
+kitHint()
 const controls = coarse
   ? [
       ['Move / sprint', 'Drag / push up'],
@@ -204,6 +214,7 @@ const controls = coarse
       ['Zoom / steer', 'Tap / drag ADS'],
       ['Reload / switch', 'LOAD / SWAP'],
       ['Jump / crouch', 'JUMP / DUCK'],
+      ['Campaign kit', 'KIT'],
       ['Pause', 'II'],
     ]
   : [
@@ -215,6 +226,7 @@ const controls = coarse
       ['Weapons', '1–5 / Q / Wheel'],
       ['Keyboard aim / fire', 'Arrows / F'],
       ['Online scores / mute mic', 'Tab / V'],
+      ['Campaign kit', 'G'],
       ['Pause', 'Esc or P'],
     ]
 for (const [name, button] of controls) {
@@ -246,12 +258,13 @@ function showPanel(name) {
   document.querySelector('#panel h2').textContent = name
 }
 loadout(cfg, save)
-let episode = null
+let episode = null,
+  nextSave = 30
 const story = campaign(
   cfg,
-  (selected) => {
+  (selected, data) => {
     episode = selected
-    play()
+    play(data)
   },
   (id) => room.hostEpisode(id),
 )
@@ -265,7 +278,32 @@ $('launch').onclick = () => {
 $('guide').onclick = () => showPanel('Controls')
 $('options').onclick = () => showPanel('Settings')
 $('close').onclick = () => showPanel('')
-$('leave').onclick = () => (room.active ? room.leave() : screen('home'))
+function storeGame() {
+  return episode && !room.guest && saveRun(episode, s, yaw, pitch, room.active ? room.names : null)
+}
+$('saveRun').onclick = () => {
+  $('saveRun').textContent = storeGame() ? 'Game saved ✓' : 'Save failed · Check storage'
+}
+$('leave').onclick = () => {
+  if (room.active) {
+    if (episode && !room.guest) storeGame()
+    room.leave()
+  } else {
+    if (
+      mode === 'paused' &&
+      episode &&
+      !storeGame() &&
+      $('saveRun').textContent !== 'Save unavailable · Leave again to exit'
+    ) {
+      $('saveRun').textContent = 'Save unavailable · Leave again to exit'
+      return
+    }
+    screen('home')
+  }
+}
+addEventListener('pagehide', () => {
+  if (mode === 'live' || mode === 'paused') storeGame()
+})
 for (let b of document.querySelectorAll('button'))
   if (b.id !== 'volume')
     b.addEventListener('click', () => {
@@ -286,6 +324,8 @@ function screen(next) {
   const home = mode === 'home',
     pause = mode === 'paused'
   menu.classList.toggle('played', !home)
+  $('saveRun').hidden = !(episode && pause && (!s[K.ONLINE] || !room.guest))
+  $('saveRun').textContent = 'Save game'
   $('leave').hidden = home
   $('campaign').hidden = $('kit').hidden = $('multiplayer').hidden = !home
   menu.classList.toggle('mission', !!episode)
@@ -320,20 +360,26 @@ function screen(next) {
   $('deploy').querySelector('span').textContent = home ? 'Survival' : pause ? 'Resume' : 'Play again'
   if (episode && !room.active) {
     const won = mode === 'won'
+    if (won) clearRun(episode.id, false)
     const last = episode.index === series[episode.map].episodes.length - 1
     const info = won ? story.complete(episode) : describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE])
     if (!pause)
       document.querySelector('h1').innerHTML = won
         ? (last ? 'SERIES' : 'EPISODE') + ' <b>CLEAR</b>'
         : 'MISSION <b>FAILED</b>'
-    $('brief').textContent = episode.name + '  /  ' + info
+    $('brief').textContent =
+      episode.name + '  /  ' + (episode.stage + 1) + ' of ' + K.STAGES + '  /  ' + info
     $('deploy').querySelector('span').textContent = pause
       ? 'Resume'
       : won
         ? last
-          ? 'Campaign'
+          ? episode.map < series.length - 1
+            ? 'Next series'
+            : 'Campaign'
           : 'Next episode'
-        : 'Retry episode'
+        : checkpoint(episode.id)
+          ? 'Load checkpoint'
+          : 'Retry episode'
     $('leave').lastChild.textContent = 'Main menu'
   }
   if (pause && room.active) {
@@ -357,7 +403,7 @@ const room = rooms(
     episode = mission
     room.prepare()
     yaw = Math.atan2(s[slot(s[K.SELF]) + K.AIM_X], -s[slot(s[K.SELF]) + K.AIM_Z])
-    pitch = 0
+    pitch = Math.asin(Math.max(-1, Math.min(1, s[slot(id) + K.AIM_Y])))
     layer.wave()
     play()
   },
@@ -376,7 +422,7 @@ function lock() {
   } catch {}
 }
 $('turnMenu').onclick = () => pause()
-function play() {
+function play(data = null, carry = null) {
   orientation?.request()
   $('error').hidden = true
   if (mode !== 'paused' && !room.active) {
@@ -388,6 +434,15 @@ function play() {
     if (episode) setupEpisode(s, K, episode)
     wasm.step(ptr, s.length, 1)
     yaw = pitch = 0
+    if (data) {
+      restore(s, data)
+      yaw = data.yaw
+      pitch = data.pitch
+    }
+    if (carry) {
+      for (const field of [K.GUN, K.KILLS, K.SCORE, K.SHOTS, K.HITS, K.LEVEL]) s[field] = carry[field]
+    }
+    nextSave = s[K.ELAPSED] + 30
     layer.wave()
   }
   try {
@@ -400,7 +455,7 @@ function play() {
     }
     scene ??= createScene(canvas, s)
     scene.draw(0.25, yaw, pitch, cfg)
-    if (episode && mode !== 'paused' && scene.routeInfo) {
+    if (episode && !room.active && !data && mode !== 'paused' && scene.routeInfo) {
       const point = scene.routeInfo
       yaw = Math.atan2(point.x - s[K.PX], s[K.PZ] - point.z)
       writeAim()
@@ -427,10 +482,14 @@ function play() {
 }
 $('deploy').onclick = () => {
   if (episode && mode === 'won') {
-    const id = episodes.indexOf(episode) + 1
-    const next = episodes[id]?.map === episode.map ? id : undefined
+    const id = episode.id + 1
+    const next = story.available(id) ? id : undefined
     screen('home')
     story.open(next)
+  } else if (episode && mode === 'lost') {
+    const data = checkpoint(episode.id)
+    if (data) episode = phase(episode, data.stage)
+    play(data)
   } else play()
 }
 document.addEventListener('pointerlockchange', () => {
@@ -438,7 +497,10 @@ document.addEventListener('pointerlockchange', () => {
 })
 addEventListener('blur', pause)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden) {
+    if (mode === 'live' || mode === 'paused') storeGame()
+    pause()
+  }
 })
 addEventListener('keydown', (e) => {
   if ($('rooms').open || story.dialog.open || touch?.dialog.open) return
@@ -466,6 +528,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault()
   keys.add(e.code)
   if (e.repeat) return
+  if (e.code === 'KeyG' && episode) s[K.GEAR] = cfg.fieldKit
   if (e.code === 'KeyR') s[K.LOAD] = 1
   if (e.code === 'Space') s[K.JUMP] = 1
   if (/^Digit[1-5]$/.test(e.code)) s[K.SELECT] = +e.code.slice(-1)
@@ -493,7 +556,7 @@ canvas.onpointerdown = (e) => {
   if (e.pointerType === 'touch' && touch) {
     const x = e.clientX,
       y = e.clientY
-    const button = touch.hit(x, y)
+    const button = touch.hit(x, y, !!episode)
     const r = button.r
     let type = button.action ?? button.label
     if (type === 'MOVE' && touch.stick) type = 'LOOK'
@@ -501,6 +564,7 @@ canvas.onpointerdown = (e) => {
     fingers.set(e.pointerId, finger)
     if (type === 'MOVE') touch.stick = finger
     if (type === 'FIRE') trigger = pressed = true
+    if (type === 'KIT' && episode) s[K.GEAR] = cfg.fieldKit
     if (type === 'LOAD') s[K.LOAD] = 1
     if (type === 'DUCK') {
       if (keys.has('KeyC')) keys.delete('KeyC')
@@ -611,6 +675,10 @@ function step() {
   const oldX = s[K.PX],
     oldZ = s[K.PZ]
   const shelter = s[K.INDOORS]
+  const alert = s[K.ALARM],
+    disabled = episode && [0, 1, 2, 3].map((i) => s[K.CAMERAS + i * K.CAMERA_SIZE + 2])
+  const cooldown = s[K.RECHARGE + s[K.SELF]],
+    panels = episode && Array.from(s.subarray(K.BOARDS, K.BOARDS + 4))
   const task = s[K.TASK_INDEX]
   const shots = s[K.SHOTS],
     hp = s[K.HP],
@@ -619,8 +687,39 @@ function step() {
   const advance = () => wasm.step(ptr, s.length, 0)
   const changed = room.active ? room.tick(advance, () => wasm.step(ptr, s.length, 2)) : (advance(), true)
   pressed = false
-  s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
+  s[K.GEAR] = s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
   if (!changed) return
+  if (episode && !room.active) {
+    if (s[K.END] === 1 && episode.stage + 1 < K.STAGES) {
+      const carry = s.slice(0, K.LEVEL + 1)
+      episode = phase(episode, episode.stage + 1)
+      resetInput()
+      play(null, carry)
+      layer.message(
+        storeGame()
+          ? 'STAGE SAVED  /  ' + episode.chapter.toUpperCase()
+          : 'STAGE ' + (episode.stage + 1) + '  /  SAVE UNAVAILABLE',
+      )
+      return
+    }
+    if (!s[K.END] && (task !== s[K.TASK_INDEX] || s[K.ELAPSED] >= nextSave)) {
+      if (s[K.HP] >= 35 || !checkpoint(episode.id)) storeGame()
+      nextSave = s[K.ELAPSED] + 30
+    }
+  }
+  if (episode && room.active && !room.guest && !s[K.END] && task !== s[K.TASK_INDEX] && s[K.HP] > 35)
+    storeGame()
+  if (episode && cooldown === 0 && s[K.RECHARGE + s[K.SELF]] > 0) {
+    layer.message(['', 'SCAN SENT', 'JAMMER ON', 'SQUAD RESUPPLIED'][cfg.fieldKit])
+    sound.pickup()
+  }
+  if (panels?.some((hp, i) => hp > 0 && !s[K.BOARDS + i])) {
+    layer.message('SIDE ENTRY OPEN')
+    sound.breach()
+  }
+  if (episode && !alert && s[K.ALARM]) sound.alarm()
+  if (disabled?.some((hp, i) => hp > 0 && !s[K.CAMERAS + i * K.CAMERA_SIZE + 2]))
+    layer.message('CAMERA DISABLED')
   if (room.active && mode !== 'live' && s[K.END]) {
     room.result()
     return
@@ -731,6 +830,7 @@ function frame(now) {
     !coarse && !document.pointerLockElement && !drag,
     episode,
     scene.routeInfo,
+    cfg.fieldKit,
   )
 }
 requestAnimationFrame(frame)
