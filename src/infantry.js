@@ -312,11 +312,11 @@ export function soldier(scene, map, glow, ally = false) {
     heading = 0,
     stepX = 0,
     stepZ = 1
-  function pose(s, a, i, dt, player = 0) {
+  function pose(s, a, i, dt, player = 0, range = 21) {
     const t = (player ? K.POSES : K.TACTICS) + i * K.RECORD
     const style = (i + map + (player ? 1 : 0)) % 4
     const range2 = (s[a] - s[K.PX]) ** 2 + (s[a + 2] - s[K.PZ]) ** 2
-    const limit = (s[K.ADS] ? 56 : 21) + (close ? 2 : 0)
+    const limit = (s[K.ADS] ? Math.max(56, range * 1.5) : range) + (close ? 2 : 0)
     if (range2 < limit * limit !== close) {
       close = !close
       for (const mesh of detail) mesh.visible = close

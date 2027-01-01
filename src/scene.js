@@ -1,3 +1,4 @@
+import { pixelRatio, preferences } from './graphics.js'
 import { lighting } from './landmarks.js'
 import { security } from './security.js'
 import { trail } from './trail.js'
@@ -457,8 +458,9 @@ function drone(scene, type) {
   const eye = glow(g, 0, 0, 0.61, 0xff1000, 1.8)
   return { g, eye, rotors, type }
 }
-export function createScene(canvas, s) {
+export function createScene(canvas, s, initial) {
   const mobile = matchMedia('(pointer:coarse)').matches
+  let graphics = initial ?? preferences(null, mobile)
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: !mobile,
@@ -468,7 +470,6 @@ export function createScene(canvas, s) {
   renderer.autoClear = false
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = 1.12
-  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.055, 220)
@@ -481,9 +482,6 @@ export function createScene(canvas, s) {
   scene.add(bounce, bounce.target)
   const sun = new T.DirectionalLight(0xffeada, 2.31)
   sun.position.set(-15, 19, -16)
-  sun.castShadow = true
-  const shadowSize = Math.min(mobile ? 1024 : 2048, renderer.capabilities.maxTextureSize)
-  sun.shadow.mapSize.set(shadowSize, shadowSize)
   Object.assign(sun.shadow.camera, { left: -43, right: 43, top: 40, bottom: -40, near: 0.3, far: 136 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.028
@@ -623,8 +621,6 @@ export function createScene(canvas, s) {
   overlay.add(handsFill)
   const key = new T.DirectionalLight(0xffefda, 2.2)
   key.position.set(-4, 4, -3)
-  key.castShadow = !mobile
-  key.shadow.mapSize.set(512, 512)
   Object.assign(key.shadow.camera, {
     left: -0.97,
     right: 0.97,
@@ -672,9 +668,7 @@ export function createScene(canvas, s) {
   let resolution = 1
   function resize() {
     resolution = s[K.FRAME_SCALE] || 1
-    const cap = mobile ? 660000 : 1920 * 1080
-    const ratio = Math.min(devicePixelRatio, mobile ? 1.3 : 1.5, Math.sqrt(cap / (innerWidth * innerHeight)))
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio * resolution)
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, pixelRatio(graphics, mobile, resolution))
     lens.aspect = camera.aspect = innerWidth / innerHeight
     lens.fov = lens.aspect < 1 ? 79 : 62
     lens.updateProjectionMatrix()
@@ -713,11 +707,47 @@ export function createScene(canvas, s) {
     roomY = -1,
     roomX = Infinity,
     lastDoors = -1
+  let shadowHz, detailRange
+  function configure() {
+    const { quality, shadows } = graphics
+    detailRange = [12, 21, 32, 52][quality]
+    shadowHz = (mobile ? [0, 10, 15, 20, 30] : [0, 12, 20, 30, 60])[shadows]
+    // A slight sky blur lets Three reuse the lighting environment instead
+    // of allocating and rendering six additional full-size sky faces.
+    scene.backgroundBlurriness = mobile || quality < 2 ? 0.015 : 0
+    renderer.shadowMap.enabled = !!shadows
+    const sizes = mobile ? [0, 512, 1024, 1536, 2048] : [0, 512, 1024, 2048, 4096]
+    const setShadow = (light, size) => {
+      const sh = light.shadow
+      size = Math.min(size, renderer.capabilities.maxTextureSize)
+      if (sh.map && (size !== sh.map.width || !size)) {
+        sh.map.dispose()
+        sh.map = null
+      }
+      light.castShadow = !!size
+      if (size) sh.mapSize.set(size, size)
+      sh.needsUpdate = !!size
+    }
+    setShadow(sun, sizes[shadows])
+    setShadow(buildings.roofLight, [0, 0, 512, 768, 1024][shadows])
+    setShadow(key, (mobile ? [0, 0, 0, 0, 512] : [0, 0, 0, 512, 1024])[shadows])
+    lastDoors = -1
+    scene.traverse((obj) => {
+      if (obj.isReflector) obj.visible = quality >= 2
+      if (obj.isPoints || (obj.isLineSegments && obj.material.transparent)) {
+        const step = obj.isPoints ? 1 : 2
+        const count = obj.geometry.attributes.position.count
+        obj.geometry.setDrawRange(0, step * Math.floor((count * [0.2, 0.55, 0.85, 1][quality]) / step))
+      }
+    })
+    resize()
+  }
   function updateShadows(now, swapped) {
+    if (!shadowHz) return
     const room = buildings.roofLight
     const doors = s[K.BOARDS] + s[K.BOARDS + 1] + s[K.BOARDS + 2] + s[K.BOARDS + 3]
     const refresh = now < lastWorld || doors !== lastDoors
-    if (refresh || now - lastWorld + 1e-6 >= 1 / (mobile ? 15 : 20)) {
+    if (refresh || now - lastWorld + 1e-6 >= 1 / shadowHz) {
       sun.shadow.needsUpdate = true
       lastWorld = now
     }
@@ -729,7 +759,7 @@ export function createScene(canvas, s) {
         (refresh ||
           room.position.x !== roomX ||
           room.position.y !== roomY ||
-          now - lastRoom + 1e-6 >= 1 / (mobile ? 15 : 30)))
+          now - lastRoom + 1e-6 >= 1 / shadowHz))
     ) {
       room.shadow.needsUpdate = true
       roomX = room.position.x
@@ -743,6 +773,10 @@ export function createScene(canvas, s) {
     lastDoors = doors
   }
   function draw(dt, yaw, pitch, cfg) {
+    if (cfg.graphics && cfg.graphics !== graphics) {
+      graphics = cfg.graphics
+      configure()
+    }
     if (s[K.TASK_COUNT] && !cfg.preview)
       guide ??= trail(scene, s, { box, group, flat, decal, label, glow, cyl, mesh, burst, vec })
     routeInfo = guide?.()
@@ -793,7 +827,7 @@ export function createScene(canvas, s) {
         s[t + K.MOVING] = s[p + K.INVENTORY + K.PACE - K.SMG_MAG]
         s[t + K.TRACER] = s[p + K.SHOTS] > (d.shots || 0) ? 0.09 : Math.max(0, s[t + K.TRACER] - dt)
         d.shots = s[p + K.SHOTS]
-        d.pose(s, a, i, dt, p)
+        d.pose(s, a, i, dt, p, detailRange)
       }
     for (let i = 0; i < K.SLOTS; i++) {
       const a = K.ENEMIES + i * K.STRIDE
@@ -804,7 +838,7 @@ export function createScene(canvas, s) {
       }
       if (s[a + 3] <= 0) {
         if (d?.pose && d.g.visible && s[a + 4] === K.SOLDIER && s[a + 8] > 0 && time > 0.1)
-          d.pose(s, a, i, dt)
+          d.pose(s, a, i, dt, 0, detailRange)
         else if (d) d.g.visible = false
         continue
       }
@@ -816,7 +850,7 @@ export function createScene(canvas, s) {
             s[a + 4] === K.SOLDIER ? soldier(scene, theme, glow) : drone(scene, s[a + 4])
       }
       if (d.pose) {
-        d.pose(s, a, i, dt)
+        d.pose(s, a, i, dt, 0, detailRange)
         const flash = s[K.TACTICS + i * K.RECORD + K.TRACER]
         if (flash > 0) {
           const ahead = camera.position.clone().sub(d.g.position)
@@ -961,7 +995,7 @@ export function createScene(canvas, s) {
     return camera
   }
   const models = Array.from({ length: K.SLOTS }, () => [])
-  resize()
+  configure()
   function dispose() {
     const shapes = new Set(),
       paints = new Set()

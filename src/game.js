@@ -1,3 +1,4 @@
+import { graphicsPanel } from './graphics.js'
 import { checkpoint, restore, saveRun, clearRun } from './checkpoints.js'
 import { phoneOrientation } from './landscape-mode.js'
 import { campaign } from './campaign.js'
@@ -80,7 +81,6 @@ function save() {
   } catch {}
 }
 const sound = audio(cfg)
-let frameDue = 0
 let mode = 'home',
   scene = null,
   yaw = 0,
@@ -94,6 +94,7 @@ let keys = new Set(),
   pressed = false,
   drag = false
 const coarse = matchMedia('(pointer:coarse)').matches
+const graphics = graphicsPanel(cfg, coarse, save)
 const touch = coarse ? touchLayout() : null
 const orientation = coarse ? phoneOrientation() : null
 const wrongOrientation = () => orientation?.blocked()
@@ -249,6 +250,8 @@ function showPanel(name) {
   $('keys').hidden = name !== 'Controls'
   $('phoneHelp').hidden = !coarse || name !== 'Controls'
   $('settings').hidden = name !== 'Settings'
+  $('graphicsButton').hidden = name !== 'Settings'
+  $('panel').scrollTop = 0
   $('phoneAim').hidden = !coarse || name !== 'Settings'
   if (coarse) {
     const assist = $('aimAssist').parentElement
@@ -312,6 +315,7 @@ for (let b of document.querySelectorAll('button'))
       sound.click()
     })
 function screen(next) {
+  if (graphics.open) graphics.close()
   if (touch?.dialog.open) touch.dialog.close()
   if ($('itinerary').open) $('itinerary').close()
   if (story.dialog.open) story.dialog.close()
@@ -469,7 +473,11 @@ function play(data = null, carry = null) {
       scene.dispose()
       scene = null
     }
-    scene ??= createScene(canvas, s)
+    // Reset local frame history only. Keep gameplay and network state.
+    s.fill(0, K.FRAME_TIME, K.FIXED_RESOLUTION + 1)
+    s[K.FRAME_LIMIT] = cfg.graphics.fps
+    s[K.FIXED_RESOLUTION] = Number(!cfg.graphics.adaptive)
+    scene ??= createScene(canvas, s, cfg.graphics)
     scene.draw(0.25, yaw, pitch, cfg)
     if (episode && !room.active && !data && mode !== 'paused' && scene.routeInfo) {
       const point = scene.routeInfo
@@ -519,7 +527,7 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 addEventListener('keydown', (e) => {
-  if ($('rooms').open || story.dialog.open || touch?.dialog.open) return
+  if ($('rooms').open || story.dialog.open || touch?.dialog.open || graphics.open) return
   if (room.active && mode === 'live' && e.code === 'Tab') {
     e.preventDefault()
     room.showBoard(true)
@@ -842,21 +850,18 @@ function frame(now) {
     }
     return
   }
-  // Browsers on high-refresh displays may request 120 or 240 draws a
-  // second. Keep the fixed simulation step and avoid duplicate frames.
-  const target = 1000 / 60
-  if (now < frameDue - 0.7) return
-  frameDue = Math.max(frameDue + target, now + target * 0.5)
-  s[K.FRAME_TIME] = (now - prev) / 1000
-  wasm.step(ptr, s.length, 4)
-  const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000))
+  const elapsed = Math.max(0, (now - prev) / 1000)
   prev = now
-  acc += dt
+  acc += Math.min(0.1, elapsed)
   while (acc >= K.DT && simulating()) {
-    step()
     acc -= K.DT
+    step()
   }
   if (mode !== 'live') return
+  s[K.FRAME_TIME] = elapsed
+  wasm.step(ptr, s.length, 4)
+  const dt = s[K.DRAW_DT]
+  if (!dt) return
   const camera = scene.draw(dt, yaw, pitch, cfg)
   layer.draw(
     dt,

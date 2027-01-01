@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.3.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.4.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -50,6 +50,8 @@ The smaller, translucent buttons leave more of the scene visible. Shoot with eit
 
 By default, push the right stick forward to sprint and drag on the left to aim. In **Settings**, turn on **Gyroscope aim** and allow motion access to fine-tune aim by tilting your phone. Adjust **Gyro sensitivity** and **Assist strength** separately. Phone aim assist works in every mode. Press **FIRE** to shoot, or hold it for sustained fire. See the [phone guide](docs/PLAYING.md#phone-controls).
 
+Open **Settings → Graphics** from the main or pause menu. Phones start on **Medium at 60 FPS**. For lower GPU load, try **Low at 30 FPS**. You can change the shadow quality, resolution and frame limit independently, then tap **Save graphics**. See the [graphics guide](docs/PLAYING.md#graphics) for all four presets and their defaults.
+
 ## Play offline
 
 1. Download the [standalone game](https://github.com/saeed-kasmani/dead-signal/raw/refs/heads/main/index.html) or choose **Code → Download ZIP** and extract the archive.
@@ -93,6 +95,7 @@ npm test
 npm run test:browser
 npm run test:touch
 npm run test:gyro
+npm run test:graphics
 npm run test:campaign
 npm run test:render
 npm run test:coop

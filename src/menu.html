@@ -88,7 +88,7 @@
 </main>
 <main id="panel" hidden>
 <div class="eyebrow"><i></i> DEAD SIGNAL</div>
-<h2></h2>
+<div id="settingsHeading"><h2></h2><button id="graphicsButton" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Graphics <span aria-hidden="true">›</span></button></div>
 <div id="keys" hidden></div>
 <div id="phoneHelp" hidden>
 <label>Sprint at full push<input type="checkbox" id="autoSprint"></label>
@@ -118,9 +118,25 @@
 </main>
 <footer>
 <div><svg><use href="#cup"/></svg>HIGH SCORE <strong id="best">000000</strong></div>
-<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.3</small>
+<small><em></em> DEVELOPED BY SAEED KASMANI <span>/</span> DEAD SIGNAL V2.4</small>
 </footer>
 </div>
+<dialog id="graphics" aria-labelledby="graphicsTitle">
+<div class="graphicsHead"><h2 id="graphicsTitle">Graphics</h2><button id="graphicsReset">Reset</button></div>
+<div class="qualityLine"><strong id="qualityLabel">Quality preset</strong><span id="qualitySummary"></span></div>
+<div id="qualityPresets" role="group" aria-labelledby="qualityLabel">
+<button data-quality="0">Low</button><button data-quality="1">Medium</button>
+<button data-quality="2">High</button><button data-quality="3">Ultra</button>
+</div>
+<div class="graphicsGrid">
+<label>Shadows<select id="shadows"><option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra</option></select></label>
+<label>FPS limit<select id="fpsLimit"><option value="30">30 FPS</option><option value="40">40 FPS</option><option value="45">45 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="0">Uncapped</option></select></label>
+<label class="resolutionRow"><span>Resolution<small id="bufferSize"></small></span><input type="range" id="resolution" min="40" max="100" step="5"><output for="resolution" id="resolutionValue"></output></label>
+<label>Adaptive resolution<input type="checkbox" id="adaptive" aria-describedby="graphicsHelp"></label>
+</div>
+<p id="graphicsHelp"></p>
+<div class="graphicsActions"><button id="graphicsBack">Cancel</button><button id="graphicsSave" class="primary">Save graphics</button></div>
+</dialog>
 <dialog id="touchEditor" aria-label="Touch layout">
 <div id="padTargets"></div>
 <div id="padTools">

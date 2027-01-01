@@ -133,9 +133,6 @@ export function district(scene, s, api) {
     ][id]
   const rooms = []
   const roofLight = new T.SpotLight(0xfff4db, 0, 12, 1.27, 0.62, 1.55)
-  roofLight.castShadow = true
-  const shadowSize = matchMedia('(pointer:coarse)').matches ? 512 : 768
-  roofLight.shadow.mapSize.set(shadowSize, shadowSize)
   roofLight.shadow.camera.near = 0.18
   roofLight.shadow.bias = -0.00045
   roofLight.shadow.normalBias = 0.014

@@ -613,3 +613,33 @@ frames(1 / 60, 1800)
 assert.equal(s[K.FRAME_SCALE], 1)
 assert.deepEqual(s.slice(0, K.FRAME_TIME), saved)
 console.log('Seeded enemy tactics, legal movement, timed bursts and isolated render scaling passed.')
+
+for (const hz of [60, 90, 120, 144]) {
+  for (const limit of [30, 40, 45, 60, 90, 120, 0]) {
+    s.fill(0, K.FRAME_TIME)
+    s[K.FRAME_LIMIT] = limit
+    let draws = 0,
+      total = 0
+    for (let i = 0; i < hz * 4; i++) {
+      frames(1 / hz, 1)
+      if (s[K.DRAW_DT] > 0) draws++
+      total += s[K.DRAW_DT]
+    }
+    assert.ok(
+      Math.abs(draws - 4 * Math.min(limit || hz, hz)) <= 1,
+      `${draws} draws at ${hz} Hz with ${limit} FPS limit`,
+    )
+    assert.ok(Math.abs(4 - total) < 0.04)
+    assert.equal(s[K.FRAME_SCALE], 1)
+  }
+}
+s.fill(0, K.FRAME_TIME)
+s[K.FRAME_LIMIT] = 30
+s[K.FIXED_RESOLUTION] = 1
+frames(1 / 20, 200)
+assert.equal(s[K.FRAME_SCALE], 1)
+s[K.FIXED_RESOLUTION] = 0
+frames(1 / 20, 200)
+assert.equal(s[K.FRAME_SCALE], 0.7)
+assert.deepEqual(s.slice(0, K.FRAME_TIME), saved)
+console.log('Frame limits, fixed and adaptive resolution passed across 60–144 Hz.')

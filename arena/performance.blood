@@ -1,20 +1,39 @@
 namespace arena;
 
-// Lower world resolution on sustained load. Ignore scene creation and
-// background gaps. Require three good windows to earn a step back up.
-// The HUD and the 60 Hz simulation stay independent of resolution.
+// The browser submits one display interval per callback. Keep fractional
+// credit for non-divisible refresh rates (e.g. 45 FPS on a 60 Hz display).
+// DRAW_DT is zero when only simulation/input should run.
 priv fn frame_budget(mut s: [f64]) {
-    if s[FRAME_SCALE] == 0.0 { s[FRAME_SCALE] = 1.0 }
+    s[DRAW_DT] = 0.0
+    if s[FRAME_SCALE] == 0.0 || s[FIXED_RESOLUTION] > 0.0 { s[FRAME_SCALE] = 1.0 }
     let dt = s[FRAME_TIME]
-    if dt <= 0.0 || dt > 0.12 { return }
-    s[FRAME_SUM] += smaller(dt,0.06)
+    if dt <= 0.0 { return }
+    let limit = s[FRAME_LIMIT]
+    s[FRAME_SPAN] += dt
+    if limit > 0.0 {
+        let period = 1.0/limit
+        s[FRAME_CREDIT] += dt
+        if s[FRAME_CREDIT]+0.0005 < period { return }
+        // Never accumulate a backlog while the display is stalled.
+        s[FRAME_CREDIT] = smaller(period,s[FRAME_CREDIT]-period)
+        if dt >= period+0.0005 { s[FRAME_CREDIT] = 0.0 }
+    }
+    let elapsed = s[FRAME_SPAN]
+    s[DRAW_DT] = smaller(0.1,elapsed)
+    s[FRAME_SPAN] = 0.0
+    if elapsed > 0.12 || s[FIXED_RESOLUTION] > 0.0 { return }
+
+    // Intentionally capped frames are not GPU stalls. Use a 60 Hz baseline
+    // on faster displays so a 120 FPS request on 60 Hz stays sharp.
+    let target = if limit > 0.0 && limit < 60.0 { 1.0/limit } else { DT }
+    s[FRAME_SUM] += smaller(elapsed,0.075)
     s[FRAME_COUNT] += 1.0
     if s[FRAME_SUM] < 1.25 { return }
     let average = s[FRAME_SUM]/s[FRAME_COUNT]
-    if average > 0.022 {
+    if average > target*1.32 {
         s[FRAME_SCALE] = larger(0.7,s[FRAME_SCALE]-0.1)
         s[HEADROOM] = 0.0
-    } else if average < 0.0178 {
+    } else if average < target*1.068 {
         s[HEADROOM] += 1.0
         if s[HEADROOM] >= 3.0 {
             s[FRAME_SCALE] = smaller(1.0,s[FRAME_SCALE]+0.05)

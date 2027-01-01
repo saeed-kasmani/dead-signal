@@ -236,6 +236,25 @@ Open **Settings** from the main menu or tap **II → Settings** while playing. T
 3. Use **Flip sides** to mirror the main controls and movement area. **Reset** restores the current orientation's defaults. **Cancel** discards pending changes.
 4. Tap **Save layout**. Portrait and landscape layouts are stored separately in this browser on this device. If storage is blocked, the changes last for this session.
 
+## Graphics
+
+Open **Settings → Graphics** before you play or while paused. Select a preset, make any adjustments, then choose **Save graphics**. Your changes apply when you start or resume play. Each browser saves its own choices for both orientations. If storage is unavailable, changes last for this session. **Cancel** discards edits. **Reset** restores the device defaults after you save.
+
+| Preset | Phone resolution | Desktop resolution | Shadows | Adaptive resolution |
+| --- | --- | --- | --- | --- |
+| Low | 50% | 55% | Off | On |
+| Medium | 60% | 75% | Medium | On |
+| High | 80% | 90% | High | On |
+| Ultra | 100% | 100% | Ultra | Off |
+
+Phones start on **Medium** and desktops on **High**, both at **60 FPS**. For lower GPU load on a phone, try **Low** with **30 FPS**. If distant targets look blurry, raise the resolution a step at a time and leave shadows off.
+
+- **Quality preset** controls weather density and the distance at which soldiers show fine gear details. Selecting a preset also restores the settings in the table and keeps your chosen FPS limit.
+- **Shadows** can be Off, Low, Medium, High or Ultra. Higher settings use more detailed shadow maps and refresh them more often.
+- **Resolution** scales the width and height of the 3D view from 40% to 100% in steps of 5%. The pixel readout updates as you rotate the screen. At 100%, the game uses up to the screen's native resolution, capped at about 2.1 million pixels on phones and 8.3 million on desktops. Controls and text stay sharp.
+- **Adaptive resolution** lets the game temporarily reduce both dimensions to as little as 70% of your selected setting during heavy scenes. Turn it off to keep the selected resolution fixed.
+- **FPS limit** offers 30, 40, 45, 60, 90, 120 or Uncapped. The display, browser and device determine the actual rate. Uncapped uses every available browser frame. The game simulation runs at 60 ticks per second independently of this choice.
+
 ## Troubleshooting
 
 | Symptom | What to check |
