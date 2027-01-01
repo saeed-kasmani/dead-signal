@@ -44,10 +44,10 @@ pub const AIM_Z: u64 = 39
 pub const ADS: u64 = 40
 pub const COVER: u64 = 4200
 pub const YARD: u64 = 12
-pub const BOXES: u64 = 196
-pub const SOLIDS: u64 = 212
+pub const BOXES: u64 = 198
+pub const SOLIDS: u64 = 214
 pub const ROOMS: u64 = 960
-pub const STATE_SIZE: u64 = 12000
+pub const STATE_SIZE: u64 = 13200
 pub const NAV: u64 = 5400
 pub const POSTS: u64 = 8600
 pub const LONG_X: f64 = 36.0
@@ -230,3 +230,13 @@ pub const FRAME_CREDIT: u64 = 11991
 pub const FRAME_SPAN: u64 = 11992
 pub const DRAW_DT: u64 = 11993
 pub const FIXED_RESOLUTION: u64 = 11994
+
+// Vehicle records use the same index as their ground collider.
+// Heading X/Z, speed, steer, signed wheel travel and a replication flag.
+pub const SEAT: u64 = 10800
+pub const NEARBY: u64 = 10808
+pub const FLEET: u64 = 12000
+pub const ENGINE: u64 = 6
+pub const CAR: f64 = 3.0
+pub const TRUCK: f64 = 10.0
+pub const INTERACT: f64 = 6.0

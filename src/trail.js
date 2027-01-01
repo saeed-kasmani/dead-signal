@@ -64,11 +64,14 @@ export function trail(scene, s, api) {
   ring.rotation.x = -Math.PI / 2
   scene.add(marks, ring)
   const pose = new T.Object3D()
+  let parked = ''
   let previous = '',
     path = []
   return () => {
     const count = [0, 1, 2, 3].filter((i) => !s[K.BOARDS + i]).length
-    if (count !== breached) {
+    const seat = s.subarray(K.SEAT, K.SEAT + 4).join('/')
+    if (count !== breached || parked !== seat) {
+      parked = seat
       breached = count
       previous = ''
       pathTo = guideFor(s, K)

@@ -67,6 +67,7 @@ priv fn inside(s: [f64], x: f64, y: f64, z: f64, r: f64) -> bool {
 }
 
 priv fn move_player(mut s: [f64], predict: bool) {
+    if vehicle_step(mut s,predict) { return }
     let old_x = s[PX]
     let old_z = s[PZ]
     let x = s[AIM_X]
@@ -464,6 +465,7 @@ pub fn step(mut s: [f64], init: f64) {
     let online = s[ONLINE] > 0.0
     if init > 0.0 {
         reset(mut s)
+        motor_pool(mut s)
         if s[TASK_COUNT] > 0.0 {
             place_orders(mut s)
             guard_sites(mut s)

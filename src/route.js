@@ -16,6 +16,9 @@ export function navigatorFor(s, K) {
   for (let row = 0; row < size; row += n) blocked[row] = blocked[row + n - 1] = 1
   // Rasterize each padded footprint once regardless of world size.
   for (let j = 0; j < K.BOXES; j++) {
+    // An occupied vehicle can move away, including the one carrying the
+    // local player. Rebuild the route when the vehicle is parked again.
+    if (j >= 56 && s.subarray(K.SEAT, K.SEAT + 4).includes(j)) continue
     const b = K.COVER + j * 5,
       x = s[b],
       z = s[b + 1],

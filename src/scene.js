@@ -1,3 +1,4 @@
+import { motorPool, chase } from './vehicles.js'
 import { pixelRatio, preferences } from './graphics.js'
 import { lighting } from './landmarks.js'
 import { security } from './security.js'
@@ -542,6 +543,8 @@ export function createScene(canvas, s, initial) {
     glow(g, 0, 0.3, 0, m.color, 2.3, 0.44)
     items.push(g)
   }
+  const fleet = motorPool(scene, s, { mesh, group, box, cyl, rod, vec, batch, flat, decal, label, texture })
+  const hasCars = !!s[K.PROPS + 196]
   const shots = Array.from({ length: 32 }, () => {
     const g = group(scene)
     box(g, flat(0xffde97), 0, 0, 0, 0.047, 0.047, 0.44)
@@ -784,6 +787,9 @@ export function createScene(canvas, s, initial) {
     const time = s[K.ELAPSED]
     camera.position.set(s[K.PX], s[K.EYE], s[K.PZ])
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')
+    const seat = s[K.SEAT + s[K.SELF]]
+    if (seat) chase(camera, s, seat, yaw, pitch)
+    fleet(camera, detailRange)
     if (campaign) {
       sun.target.position.set(Math.round(s[K.PX]), 0, Math.round(s[K.PZ]))
       sun.position.copy(sunlight).add(sun.target.position)
@@ -816,7 +822,7 @@ export function createScene(canvas, s, initial) {
     if (s[K.ONLINE])
       for (let i = 0; i < K.MAX_PLAYERS; i++) {
         const p = K.PLAYERS + i * K.PLAYER_SIZE
-        if (i === s[K.SELF] || !s[p + K.ACTIVE]) continue
+        if (i === s[K.SELF] || !s[p + K.ACTIVE] || s[K.SEAT + i]) continue
         const ally =
           s[K.ONLINE] === 2 ||
           (s[K.ONLINE] === 3 && s[p + K.TEAM] === s[K.PLAYERS + s[K.SELF] * K.PLAYER_SIZE + K.TEAM])
@@ -990,7 +996,7 @@ export function createScene(canvas, s, initial) {
     renderer.clear()
     renderer.render(scene, camera)
     renderer.clearDepth()
-    renderer.render(overlay, lens)
+    if (!seat) renderer.render(overlay, lens)
     renderer.render(frame, ortho)
     return camera
   }
@@ -1022,6 +1028,7 @@ export function createScene(canvas, s, initial) {
     renderer.dispose()
   }
   return {
+    hasCars,
     resize,
     draw,
     fire,

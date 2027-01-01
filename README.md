@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.4.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.5.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -41,6 +41,12 @@ Select **Start episode** to play alone. To play with friends, choose **Host co-o
 The host runs the match and must keep the game tab active. Rooms use WebRTC and require internet access. Share links only with trusted friends. See the [multiplayer guide](docs/PLAYING.md#online-rooms) for connection help, privacy details and rematches.
 
 For five-wave survival, choose **Map & weapons** and press **Survival**. No sign-in is required.
+
+## Driving
+
+A **Sport GT** and a **6×6 cargo truck** are available on every campaign stage and survival map, solo or in co-op. Look for turquoise vehicle markers on the radar. Walk up to a parked vehicle and press **E** or tap **Drive**. Other parked cars and trucks along campaign routes work too.
+
+Use **W/S** to accelerate or reverse, **A/D** to steer and **Space** to brake. On a phone, use the movement stick and hold either **BRAKE** button. Press **E** or tap **Exit** to park and get out. See the [driving guide](docs/PLAYING.md#driving) for co-op and checkpoint details.
 
 ## Playing on a phone
 
@@ -96,6 +102,7 @@ npm run test:browser
 npm run test:touch
 npm run test:gyro
 npm run test:graphics
+npm run test:vehicles
 npm run test:campaign
 npm run test:render
 npm run test:coop

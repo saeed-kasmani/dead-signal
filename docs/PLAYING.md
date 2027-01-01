@@ -181,6 +181,25 @@ Survive five waves of 21 riflemen and nine drones. Red squares on the radar indi
 
 ![Close-up of a rifleman at Relay Station](../soldier.jpg)
 
+## Driving
+
+In **Campaign** or **Survival**, find the turquoise rectangles on your radar. Every campaign stage starts with a car to the left and a truck to the right of the insertion point. Walk within about two metres of a vehicle on the ground and look for **Drive car** or **Drive truck**. Parked vehicles farther along the road work the same way.
+
+| Action | Keyboard and mouse | Phone |
+| --- | --- | --- |
+| Enter or exit | E | Tap Drive or Exit |
+| Accelerate | W | Push the movement stick up |
+| Reverse | S | Pull the stick down |
+| Steer | A / D | Angle the stick left or right while moving |
+| Brake | Hold Space or left mouse | Hold either BRAKE button |
+| Look around | Move the mouse | Swipe the view |
+
+The chase camera returns behind the vehicle when you stop looking around. The **Sport GT** is quicker and turns in less space. The **6×6** takes longer to accelerate and needs wider turns. The speedometer reads kilometres per hour. Slow down before a narrow gap. If blocked, reverse and adjust your angle. Vehicles stop at people and obstacles.
+
+The driver can take incoming fire. Get out to use weapons or field equipment. Exiting applies the parking brake and looks for a clear spot around the vehicle. Move a little and try again if every exit is blocked.
+
+In co-op, each vehicle has one driver. Friends can drive separate vehicles. A campaign save remembers vehicles you've moved and who was driving. Use the same call signs when the host restores a squad save. The next stage has its own fleet. Versus and Team Deathmatch are played on foot.
+
 ## Weapons
 
 | Key | Weapon | Magazine | Starting reserve | When to use it |

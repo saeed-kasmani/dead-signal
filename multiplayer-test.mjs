@@ -275,6 +275,27 @@ async function cooperativeCampaign() {
   await host.click('#startMatch')
   const squad = [host, guest]
   await Promise.all(squad.map((p) => saw(p, 'EP 01  /  CUSTOMS CHECK')))
+  // Guest drives the car from the insertion point. The host sees the same
+  // seat and moved collider, and cannot take the car from the driver.
+  await host.evaluate(() => {
+    const car = K.COVER + 5 * 196
+    for (let i = 0; i < 2; i++) {
+      const p = K.PLAYERS + i * K.PLAYER_SIZE
+      state[p] = state[car] + (i ? 1.82 : -1.82)
+      state[p + 1] = state[car + 1]
+      state[p + K.SHIELD] = 25
+    }
+  })
+  await guest.waitForFunction(() => state[K.NEARBY + 1] === 196)
+  await guest.keyboard.press('e')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.SEAT + 1] === 196)))
+  await host.keyboard.press('e')
+  await guest.keyboard.down('w')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.COVER + 5 * 196 + 1] < 110)))
+  await guest.keyboard.up('w')
+  await guest.keyboard.press('e')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.SEAT + 1] === 0 && state[K.SEAT] === 0)))
+  console.log('Guest driving, exclusive seats and synchronized parking passed')
   await guest.keyboard.press('g')
   await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.RECHARGE + 1] > 28)))
   await shot(guest, 'campaign-guest')
@@ -307,6 +328,15 @@ async function cooperativeCampaign() {
     squad.map((p) => p.waitForFunction(() => state[K.STAGE] === 1 && state[K.TASK_INDEX] === 0)),
   )
   assert.equal(await host.evaluate(() => localStorage.getItem('dead-signal.squad.v21.15')), '1')
+  // Save with the guest at the wheel, then restore the same seat.
+  await host.evaluate(() => {
+    const p = K.PLAYERS + K.PLAYER_SIZE
+    state[p] = state[K.COVER + 197 * 5] - 1.95
+    state[p + 1] = state[K.COVER + 197 * 5 + 1]
+  })
+  await guest.waitForFunction(() => state[K.NEARBY + 1] === 197)
+  await guest.keyboard.press('e')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.SEAT + 1] === 197)))
   // Save a specific room state, lose the stage and reload it in the lobby.
   await host.evaluate(() => {
     state[K.CAMERAS + 2] = 0
@@ -328,6 +358,7 @@ async function cooperativeCampaign() {
       p.waitForFunction(
         (m) =>
           state[K.STAGE] === 1 &&
+          state[K.SEAT + 1] === 197 &&
           state[K.MAG] === m &&
           state[K.RECHARGE + 1] > 15 &&
           state[K.HP] > 0 &&
@@ -336,6 +367,9 @@ async function cooperativeCampaign() {
       ),
     ),
   )
+  await guest.keyboard.press('e')
+  await Promise.all(squad.map((p) => p.waitForFunction(() => state[K.SEAT + 1] === 0)))
+  console.log('Squad save restored the guest driver')
   // The customs bay allows one teammate on each pressure plate.
   await host.evaluate(() => {
     state[K.TASK_INDEX] = 1

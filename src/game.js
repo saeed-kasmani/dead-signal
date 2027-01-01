@@ -113,7 +113,8 @@ function aimFriction() {
 }
 const gyro = coarse
   ? gyroscope(cfg, save, (dx, dy) => {
-      if (mode !== 'live' || wrongOrientation() || document.hidden || s[K.HP] <= 0 || s[K.END]) return
+      if (mode !== 'live' || seatIndex() || wrongOrientation() || document.hidden || s[K.HP] <= 0 || s[K.END])
+        return
       const gain = aimFriction() * (aim ? ((1 - guns[s[K.GUN]].zoom) * cfg.adsSpeed) / 100 : 1)
       yaw += dx * gain
       pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * gain * (cfg.invert ? -1 : 1)))
@@ -216,6 +217,7 @@ const controls = coarse
       ['Zoom / steer', 'Tap / drag ADS'],
       ['Reload / switch', 'LOAD / SWAP'],
       ['Jump / crouch', 'JUMP / DUCK'],
+      ['Drive / exit', 'Tap near vehicle'],
       ['Campaign kit', 'KIT'],
       ['Pause', 'II'],
     ]
@@ -228,6 +230,7 @@ const controls = coarse
       ['Weapons', '1–5 / Q / Wheel'],
       ['Keyboard aim / fire', 'Arrows / F'],
       ['Online scores / mute mic', 'Tab / V'],
+      ['Drive / exit · brake', 'E / Space'],
       ['Campaign kit', 'G'],
       ['Pause', 'Esc or P'],
     ]
@@ -320,6 +323,8 @@ function screen(next) {
   if ($('itinerary').open) $('itinerary').close()
   if (story.dialog.open) story.dialog.close()
   if (next === 'home') episode = null
+  $('drive').hidden = true
+  sound.engine(0)
   sound.weather(false)
   mode = next
   showPanel('')
@@ -468,7 +473,10 @@ function play(data = null, carry = null) {
   try {
     if (
       scene &&
-      (scene.campaign !== !!s[K.TASK_COUNT] || scene.map !== s[K.MAP_ID] || scene.route !== s[K.ROUTE])
+      (scene.hasCars !== !!s[K.PROPS + 196] ||
+        scene.campaign !== !!s[K.TASK_COUNT] ||
+        scene.map !== s[K.MAP_ID] ||
+        scene.route !== s[K.ROUTE])
     ) {
       scene.dispose()
       scene = null
@@ -498,6 +506,7 @@ function play(data = null, carry = null) {
   finishDelay = 0
   lastTilt = -Infinity
   gyro?.reset()
+  orbit = freeLook = 0
   mode = 'live'
   sound.weather(true, s[K.INDOORS])
   menu.hidden = true
@@ -552,6 +561,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault()
   keys.add(e.code)
   if (e.repeat) return
+  if (e.code === 'KeyE') s[K.SELECT] = K.INTERACT
   if (e.code === 'KeyG' && episode) s[K.GEAR] = cfg.fieldKit
   if (e.code === 'KeyR') s[K.LOAD] = 1
   if (e.code === 'Space') s[K.JUMP] = 1
@@ -567,7 +577,35 @@ canvas.addEventListener('wheel', (e) => {
   if (mode === 'live') s[K.SELECT] = ((s[K.GUN] + (e.deltaY < 0 ? guns.length - 1 : 1)) % guns.length) + 1
 })
 canvas.oncontextmenu = (e) => e.preventDefault()
+const driveButton = $('drive')
+driveButton.onclick = () => {
+  if (mode === 'live') s[K.SELECT] = K.INTERACT
+}
+const seatIndex = () => s[K.SEAT + s[K.SELF]]
+let freeLook = 0,
+  orbit = 0
+function drivingUI() {
+  const seat = seatIndex(),
+    near = seat || s[K.NEARBY + s[K.SELF]]
+  driveButton.hidden = !near || s[K.HP] <= 0 || wrongOrientation()
+  if (!driveButton.hidden) {
+    const name = s[K.PROPS + near] === K.TRUCK ? 'truck' : 'car'
+    const title = (coarse ? '' : 'E  /  ') + (seat ? 'Exit ' : 'Drive ') + name
+    if (title !== driveButton.lastElementChild.textContent) driveButton.lastElementChild.textContent = title
+  }
+  const v = K.FLEET + seat * K.ENGINE
+  sound.engine(seat ? s[K.PROPS + seat] : 0, s[v + 2], s[K.WALK])
+}
 function look(dx, dy) {
+  if (seatIndex()) {
+    if (dx || dy) {
+      freeLook = 0.94
+      orbit += dx * cfg.sens * 0.000024
+      orbit = Math.atan2(Math.sin(orbit), Math.cos(orbit))
+      pitch = Math.max(-0.6, Math.min(0.15, pitch - dy * 0.002))
+    }
+    return
+  }
   let speed = cfg.sens * 0.000021 * (aim ? 1 - guns[s[K.GUN]].zoom * 1.08 : 1)
   yaw += dx * speed
   pitch = Math.min(1.47, Math.max(-1.47, pitch + dy * speed * (cfg.invert ? 1 : -1)))
@@ -583,6 +621,7 @@ canvas.onpointerdown = (e) => {
     const button = touch.hit(x, y, !!episode)
     const r = button.r
     let type = button.action ?? button.label
+    if (seatIndex() && !['MOVE', 'FIRE', 'II'].includes(type)) type = 'LOOK'
     if (type === 'MOVE' && touch.stick) type = 'LOOK'
     const finger = { x, y, type, r, travel: Math.max(20, (r * 5) / 6), dx: 0, dy: 0 }
     fingers.set(e.pointerId, finger)
@@ -688,7 +727,8 @@ function step() {
   const held = (key) => Number(keys.has(key))
   look(13 * (held('ArrowRight') - held('ArrowLeft')), 10 * (held('ArrowDown') - held('ArrowUp')))
   writeAim()
-  if (touch) touchSight()
+  const driving = seatIndex()
+  if (touch && !driving) touchSight()
   s[K.STRAFE] = held('KeyD') - held('KeyA') + joyX
   s[K.WALK] = held('KeyW') - held('KeyS') + joyY
   s[K.CROUCH] = held('KeyC')
@@ -696,6 +736,10 @@ function step() {
     held('ShiftLeft') || held('ShiftRight') || Number(cfg.autoSprint && joyY > 0.86 && !aim && !s[K.CROUCH])
   s[K.TRIGGER] = Number(trigger || pressed || keys.has('KeyF'))
   s[K.ADS] = +aim
+  if (driving) {
+    s[K.TRIGGER] = Number(!!s[K.TRIGGER] || held('Space'))
+    s[K.CROUCH] = s[K.SPRINT] = s[K.ADS] = s[K.GEAR] = 0
+  }
   const oldX = s[K.PX],
     oldZ = s[K.PZ]
   const shelter = s[K.INDOORS]
@@ -712,6 +756,24 @@ function step() {
     reload = s[K.RELOAD]
   const advance = () => wasm.step(ptr, s.length, 0)
   const changed = room.active ? room.tick(advance, () => wasm.step(ptr, s.length, 2)) : (advance(), true)
+  const seated = seatIndex()
+  if (driving !== seated) {
+    aim = trigger = pressed = false
+    keys.delete('KeyC')
+    pitch = orbit = freeLook = 0
+    sound.door()
+  }
+  if (seated) {
+    const v = K.FLEET + seated * K.ENGINE
+    freeLook -= K.DT
+    if (freeLook <= 0) {
+      orbit *= 0.91
+      pitch *= 0.91
+    }
+    yaw = Math.atan2(s[v], -s[v + 1]) + orbit
+    writeAim()
+    if (driving && s[K.SELECT] === K.INTERACT && !room.guest) layer.message('EXIT BLOCKED · MOVE VEHICLE')
+  }
   pressed = false
   s[K.GEAR] = s[K.JUMP] = s[K.SELECT] = s[K.LOAD] = 0
   if (!changed) return
@@ -776,7 +838,7 @@ function step() {
     }
   }
   if (shelter !== s[K.INDOORS]) sound.weather(true, s[K.INDOORS])
-  if (s[K.VY] === 0) {
+  if (!driving && !seated && s[K.VY] === 0) {
     distanceWalked += Math.hypot(s[K.PX] - oldX, s[K.PZ] - oldZ)
     if (distanceWalked > 1.76) {
       distanceWalked = 0
@@ -862,6 +924,7 @@ function frame(now) {
   wasm.step(ptr, s.length, 4)
   const dt = s[K.DRAW_DT]
   if (!dt) return
+  drivingUI()
   const camera = scene.draw(dt, yaw, pitch, cfg)
   layer.draw(
     dt,

@@ -20,8 +20,7 @@ export function corridor(g, s, api, accent) {
       metalness: 0.69,
       roughness: 0.15,
       envMapIntensity: 1.35,
-    }),
-    tire = 0x171a1b
+    })
   const lamp = flat(0xffe5ae),
     red = flat(0xff4b31),
     lit = flat(accent)
@@ -32,29 +31,6 @@ export function corridor(g, s, api, accent) {
   const signs = design ? [design.district, ...regions[id].slice(1)] : regions[id]
   const serial = label('DS  708', '#1b2021', '#ede5c8', 128)
   const chevron = label('› › › ›', '#171a1c', '#ffc245', 190)
-  function truck(o, coat) {
-    box(o, dark, 0, 0.76, 0, 2.36, 0.52, 6.8)
-    box(o, coat, 0, 1.82, -1.04, 2.5, 1.8, 4.72)
-    for (let z = -3.2; z < 1.3; z += 0.83) box(o, dark, 0, 1.84, z, 2.55, 1.85, 0.053)
-    box(o, coat, 0, 1.43, 2.38, 2.45, 0.88, 2.04)
-    box(o, glass, 0, 2.1, 2.12, 2.39, 0.7, 1.62)
-    box(o, coat, 0, 2.51, 2.1, 2.5, 0.15, 1.75)
-    box(o, dark, 0, 1.38, 3.41, 1.27, 0.52, 0.04)
-    for (let y = 1.17; y < 1.61; y += 0.1) box(o, steel, 0, y, 3.44, 1.24, 0.026, 0.03)
-    box(o, dark, 0, 0.89, 3.41, 2.55, 0.22, 0.15)
-    decal(o, serial, 0, 0.93, 3.49, 0.53, 0.18)
-    for (const dir of [-1, 1]) {
-      for (const z of [-2.55, -1.3, 2.38]) {
-        cyl(o, tire, dir * 1.13, 0.55, z, 0.55, 0.36, 14).rotation.z = Math.PI / 2
-        cyl(o, steel, dir * 1.32, 0.55, z, 0.29, 0.05, 10).rotation.z = Math.PI / 2
-      }
-      box(o, lamp, dir * 0.94, 1.38, 3.42, 0.41, 0.24, 0.05)
-      box(o, red, dir * 0.94, 0.82, -3.43, 0.31, 0.15, 0.05)
-      box(o, coat, dir * 1.19, 2.15, 2.92, 0.09, 0.78, 0.12)
-      box(o, dark, dir * 1.36, 2.15, 2.55, 0.18, 0.33, 0.14)
-      box(o, steel, dir * 1.25, 2.09, 2.55, 0.25, 0.05, 0.07)
-    }
-  }
   function depot(o, w, d, h, tint) {
     box(o, wall, 0, h / 2, 0, w, h, d)
     box(o, dark, 0, h, 0, w + 0.32, 0.22, d + 0.32)
@@ -195,63 +171,6 @@ export function corridor(g, s, api, accent) {
         0.6,
       )
   }
-  // Cross sections taper the fenders, windscreen and rear glass. Keep the
-  // outer dimensions inside the two by 4.4 metre collision footprint.
-  function shell(o, m, sections) {
-    const shape = new T.BoxGeometry(2, 1, 2, 1, sections.length - 1, 1)
-    const pos = shape.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      const [y, x, back, front] = sections[Math.round((pos.getY(i) + 0.5) * (sections.length - 1))]
-      pos.setXYZ(i, x * pos.getX(i), y, pos.getZ(i) < 0 ? back : front)
-    }
-    shape.computeVertexNormals()
-    mesh(o, shape, m, 0, 0, 0)
-  }
-  function vehicle(o, coat, wagon) {
-    const rear = wagon ? -1.6 : -1.05
-    shell(o, dark, [
-      [0.26, 0.81, -2, 2],
-      [0.44, 0.986, -2.17, 2.18],
-    ])
-    shell(o, coat, [
-      [0.41, 0.96, -2.15, 2.17],
-      [0.78, 0.994, -2.19, 2.18],
-      [0.96, 0.91, -2.05, 1.28],
-    ])
-    shell(o, glass, [
-      [0.95, 0.916, -1.87, 1.21],
-      [1.42, 0.78, rear, 0.52],
-    ])
-    shell(o, coat, [
-      [1.4, 0.81, rear - 0.05, 0.56],
-      [1.49, 0.76, rear + 0.08, 0.44],
-    ])
-    box(o, dark, 0, 0.64, 2.184, 0.94, 0.25, 0.044)
-    for (let i = 0; i < 3; i++) box(o, steel, 0, 0.58 + i * 0.07, 2.209, 0.88, 0.018, 0.02)
-    decal(o, serial, 0, 0.466, 2.214, 0.52, 0.14)
-    decal(o, serial, 0, 0.607, -2.2, 0.52, 0.14).rotation.y = Math.PI
-    for (const side of [-1, 1]) {
-      const x = side * 0.98
-      for (const z of [-1.38, 1.38]) {
-        cyl(o, dark, x * 0.96, 0.403, z, 0.435, 0.135, 18).rotation.z = Math.PI / 2
-        cyl(o, tire, x, 0.382, z, 0.382, 0.157, 20).rotation.z = Math.PI / 2
-        cyl(o, steel, x * 1.08, 0.382, z, 0.237, 0.035, 14).rotation.z = Math.PI / 2
-        cyl(o, dark, x * 1.105, 0.382, z, 0.128, 0.023, 12).rotation.z = Math.PI / 2
-      }
-      for (const [from, to] of [
-        [-1.86, rear],
-        [-0.31, -0.31],
-        [1.2, 0.51],
-      ])
-        rod(o, coat, vec(side * 0.916, 0.953, from), vec(side * 0.788, 1.417, to), 0.047)
-      box(o, dark, x, 0.61, -0.31, 0.04, 0.55, 0.02)
-      for (const z of [0.07, -1.05]) box(o, steel, x, 0.843, z, 0.046, 0.037, 0.22)
-      box(o, coat, x * 1.04, 1.027, 0.89, 0.215, 0.112, 0.186)
-      box(o, lamp, side * 0.721, 0.751, 2.177, 0.394, 0.113, 0.043)
-      box(o, red, side * 0.751, 0.735, -2.181, 0.35, 0.155, 0.045)
-      if (wagon) box(o, steel, side * 0.646, 1.512, -0.52, 0.048, 0.045, 1.76)
-    }
-  }
   const plaster = barrier.clone()
   plaster.color.set(0xeec59d)
   const shutter = paint(0x426b62)
@@ -302,7 +221,7 @@ export function corridor(g, s, api, accent) {
   for (let j = 56; j < K.BOXES; j++) {
     const k = K.COVER + j * 5,
       type = kinds[s[K.PROPS + j]]
-    if (!type) continue
+    if (!type || type === 'car' || type === 'truck') continue
     const o = group(g, s[k], 0, s[k + 1]),
       w = s[k + 2] * 2,
       d = s[k + 3] * 2,
@@ -322,15 +241,6 @@ export function corridor(g, s, api, accent) {
     if (type === 'rock') {
       mass(o, rock, 0, h * 0.35, 0, w * 0.59, h * 0.72, d * 0.56)
       mass(o, id === 8 ? 0xc07d51 : rock, w * 0.28, 0.37, d * 0.33, w * 0.32, h * 0.43, d * 0.38)
-      continue
-    }
-    if (type === 'truck') {
-      truck(o, coat)
-      continue
-    }
-    if (type === 'car') {
-      if (j % 3 === 0) o.rotation.y = Math.PI
-      vehicle(o, coat, j % 2 === 0)
       continue
     }
     if (type === 'city' || type === 'neon' || type === 'house') {

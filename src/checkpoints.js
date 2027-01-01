@@ -1,5 +1,6 @@
 // Keep checkpoints local. Save dynamic state only. Static colliders, room
 // IDs and scenery are rebuilt from the episode and stage on every restore.
+import { fleetState, applyFleet } from './motor.js'
 const key = (id) => 'dead-signal.operation.v21.' + id
 const squad = (id) => 'dead-signal.squad.v21.' + id
 const roomKey = (id) => squad(id) + '.save'
@@ -80,11 +81,12 @@ export function saveRun(ep, s, yaw, pitch, names = null) {
   if (!ep || !!s[K.ONLINE] !== !!names || s[K.HP] <= 0 || s[K.END]) return false
   try {
     const data = {
-      version: 23,
+      version: 25,
       legacy: ep.legacy ?? !ep.site,
       stage: ep.stage,
       yaw,
       pitch,
+      vehicles: fleetState(s),
       decisions: Array.from(s.subarray(K.MIND, K.AI_SEED + 1)),
       rows: ranges.map(([a, b]) => Array.from(s.subarray(a, b))),
     }
@@ -106,6 +108,7 @@ export function saveRun(ep, s, yaw, pitch, names = null) {
 }
 export function restore(s, data) {
   ranges.forEach(([a], i) => s.set(data.rows[i], a))
+  if (data.vehicles) applyFleet(s, data.vehicles)
   if (data.decisions) s.set(data.decisions, K.MIND)
   s[K.RESULT] = s[K.PICKUP] = 0
 }
@@ -137,6 +140,13 @@ export function restoreSquad(s, data, names) {
   const carrier = s[K.CARRIER]
   s[K.CARRIER] = 0
   const roster = data.team.slice()
+  const seats = s.slice(K.SEAT, K.SEAT + K.MAX_PLAYERS)
+  s.fill(0, K.SEAT, K.SEAT + K.MAX_PLAYERS)
+  for (const i of seats)
+    if (i) {
+      s[K.COVER + 5 * i + 4] = s[K.PROPS + i] === K.TRUCK ? 2.72 : 1.5
+      s[K.FLEET + i * K.ENGINE + 2] = 0
+    }
   const charges = s.slice(K.RECHARGE, K.RECHARGE + K.MAX_PLAYERS)
   s.fill(0, K.RECHARGE, K.RECHARGE + K.MAX_PLAYERS)
   for (let i = 0; i < 4; i++) {
@@ -148,6 +158,11 @@ export function restoreSquad(s, data, names) {
       old = row.fields
     if (carrier === match + 1) s[K.CARRIER] = i + 1
     roster[match] = null
+    const car = seats[match]
+    if (car) {
+      s[K.SEAT + i] = car
+      s[K.COVER + 5 * car + 4] = s[K.PROPS + car] === K.TRUCK ? 1.52 : 0.82
+    }
     s[K.RECHARGE + i] = charges[match]
     for (const [start, end] of [
       [0, K.WAVE],

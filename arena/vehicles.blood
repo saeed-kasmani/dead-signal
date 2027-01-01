@@ -1,0 +1,175 @@
+namespace arena;
+
+priv fn magnitude(x: f64) -> f64 { larger(x,-x) }
+
+priv fn occupied(s: [f64], i: u64) -> bool {
+    for j in 0..MAX_PLAYERS {
+        if s[SEAT+j] == i.to_f64() { return true }
+    }
+    false
+}
+
+// Do not drive through soldiers or displace another player into scenery.
+priv fn people(s: [f64], x: f64, z: f64, w: f64, d: f64) -> bool {
+    for j in 0..SLOTS {
+        let p = ENEMIES+j*STRIDE
+        if s[p+3] > 0.0 && s[p+1] < 2.8 && sq(s[p]-x)<sq(w+0.34) && sq(s[p+2]-z)<sq(d+0.34) { return true }
+    }
+    if s[ONLINE] > 0.0 {
+        for j in 0..MAX_PLAYERS {
+            let p = player(j)
+            if j.to_f64() != s[SELF] && s[p+ACTIVE] > 0.0 && s[p+HP] > 0.0 && sq(s[p]-x)<sq(w+0.39) && sq(s[p+1]-z)<sq(d+0.39) { return true }
+        }
+    }
+    false
+}
+
+priv fn fits(s: [f64], i: u64, x: f64, z: f64, w: f64, d: f64) -> bool {
+    if magnitude(x)+w > bound_x(s)-0.15 || magnitude(z)+d > bound_z(s)-0.15 { return false }
+    for j in 0..BOXES {
+        let b = COVER+5*j
+        if j != i && sq(x-s[b]) < sq(w+s[b+2]+0.04) && sq(z-s[b+1]) < sq(d+s[b+3]+0.04) { return false }
+    }
+    !people(s,x,z,w,d)
+}
+
+priv fn motor_pool(mut s: [f64]) {
+    if s[ONLINE] == 1.0 || s[ONLINE] == 3.0 { return }
+    let stage = s[TASK_COUNT] > 0.0
+    // Keep the central insertion lane and squad spawns clear.
+    for k in 0..2u64 {
+        let i = 196+k
+        let truck = k == 1
+        let w = if truck { 1.25 } else { 1.0 }
+        let d = if truck { 3.4 } else { 2.2 }
+        for n in 0..228u64 {
+            let lateral: f64 = if stage { 4.35+((n%36)/4).to_f64() } else { 4.4+(n%12).to_f64() }
+            let x = if truck { lateral } else { -lateral }
+            let z = if stage { 111.5+(n%4).to_f64() } else if n < 108 { 12.6-((n%36)/12).to_f64()*2.0 } else { 5.0-((n-108)/12).to_f64()*2.0 }
+            let run: f64 = if n < 36 { if stage { 2.25 } else { 1.35 } } else if n < 72 { 1.35 } else { 0.0 }
+            if !stage && magnitude(x) > 12.0 && (magnitude(z-9.0)<d+0.5 || magnitude(z+6.0)<d+0.5) { continue }
+            if !fits(s,i,x,z-run,w,d+run) || over_roof(s,x,z,0.0) { continue }
+            cover(mut s,i,x,z,w,d,if truck { 2.72 } else { 1.5 })
+            s[PROPS+i] = if truck { TRUCK } else { CAR }
+            break
+        }
+    }
+    for i in 56..BOXES {
+        if s[PROPS+i] == CAR || s[PROPS+i] == TRUCK {
+            s[FLEET+i*ENGINE+1] = if i < 196 && i%3 == 0 { 1.0 } else { -1.0 }
+        }
+    }
+}
+
+priv fn park(mut s: [f64], id: u64) {
+    let i = s[SEAT+id].to_u64()
+    let v = FLEET+i*ENGINE
+    s[v+2] = 0.0
+    s[v+3] = 0.0
+    s[COVER+5*i+4] = if s[PROPS+i] == TRUCK { 2.72 } else { 1.5 }
+    s[SEAT+id] = 0.0
+}
+
+priv fn nearby_vehicle(s: [f64]) -> u64 {
+    let choice = 0u64
+    let best = 2.15*2.15
+    if s[EYE]+s[LOWER] > 2.0 || s[INDOORS] > 0.0 { return 0 }
+    for i in 56..BOXES {
+        if s[PROPS+i] != CAR && s[PROPS+i] != TRUCK { continue }
+        let b = COVER+i*5
+        let dx = clamp(s[PX]-s[b],s[b+2]) + s[b]-s[PX]
+        let dz = clamp(s[PZ]-s[b+1],s[b+3]) + s[b+1]-s[PZ]
+        let distance = sq(dx)+sq(dz)
+        if distance >= best || occupied(s,i) { continue }
+        if obstruction(s,s[PX],1.18,s[PZ],dx,0.0,dz) < 0.98 { continue }
+        choice = i
+        best = distance
+    }
+    choice
+}
+
+priv fn dismount(mut s: [f64], id: u64, b: u64) -> bool {
+    for n in 0..8u64 {
+        let sign: f64 = if n%2 == 0 { -1.0 } else { 1.0 }
+        let across = (n%4 < 2) == (s[b+2] < s[b+3])
+        let x = s[b]+(if across { sign*(s[b+2]+0.78) } else { if n < 4 { 0.0 } else { s[b+2]*0.7 } })
+        let z = s[b+1]+(if !across { sign*(s[b+3]+0.78) } else { if n < 4 { 0.0 } else { s[b+3]*0.7 } })
+        if magnitude(x)>bound_x(s)-0.5 || magnitude(z)>bound_z(s)-0.5 || indoors(s,x,z) { continue }
+        if !can_step(s,x,z,0.0) || people(s,x,z,0.35,0.35) { continue }
+        park(mut s,id)
+        s[TRIGGER] = 0.0
+        s[PX] = x
+        s[PZ] = z
+        s[EYE] = 1.65
+        return true
+    }
+    false
+}
+
+priv fn vehicle_step(mut s: [f64], predict: bool) -> bool {
+    if s[PROPS+196] == 0.0 && s[PROPS+197] == 0.0 { return false }
+    let id = s[SELF].to_u64()
+    let use = !predict && s[SELECT] == INTERACT
+    let riding = s[SEAT+id] > 0.0
+    if s[SEAT+id] == 0.0 {
+        let pick = nearby_vehicle(s)
+        s[NEARBY+id] = pick.to_f64()
+        if !use || pick == 0 { return false }
+        s[SEAT+id] = pick.to_f64()
+        s[RELOAD] = 0.0
+    }
+    let i = s[SEAT+id].to_u64()
+    let b = COVER+5*i
+    let v = FLEET+i*ENGINE
+    let truck = s[PROPS+i] == TRUCK
+    if use && riding {
+        s[v+2] = 0.0
+        if dismount(mut s,id,b) { return true }
+    }
+    s[NEARBY+id] = 0.0
+    s[PACE] = 0.0
+    s[VY] = 0.0
+    s[ADS] = 0.0
+    s[LOWER] = 0.0
+    s[EYE] = if truck { 2.18 } else { 1.35 }
+    // When occupied, the windows leave the driver exposed to incoming fire.
+    s[b+4] = if truck { 1.52 } else { 0.82 }
+    s[v+5] = 1.0
+    let gas = clamp(s[WALK],1.0)
+    let top: f64 = if truck { 13.0 } else { 19.0 }
+    let target = gas*(if gas < 0.0 { 6.0 } else { top })
+    let stop = s[JUMP] > 0.0 || s[TRIGGER] > 0.0
+    let accel: f64 = if stop { 26.0 } else if gas*s[v+2] < 0.0 { 15.0 } else if gas == 0.0 { 4.8 } else if truck { 4.6 } else { 7.8 }
+    let speed = s[v+2]+clamp((if stop { 0.0 } else { target })-s[v+2],DT*accel)
+    let steer = s[v+3]+clamp(clamp(s[STRAFE],1.0)-s[v+3],DT*4.3)
+    s[v+3] = steer
+    let travel = DT*speed
+    // Bicycle model in the ground plane. Normalize after the small-angle
+    // rotation to keep the heading stable during long runs and reversing.
+    let turn = steer*travel/(if truck { 5.4 } else { 3.2 })/(1.0+0.055*magnitude(speed))
+    let norm = (1.0+turn*turn).sqrt()
+    let fx = (s[v]-s[v+1]*turn)/norm
+    let fz = (s[v+1]+s[v]*turn)/norm
+    let x = s[b]+fx*travel
+    let z = s[b+1]+fz*travel
+    let width: f64 = if truck { 1.25 } else { 1.0 }
+    let length: f64 = if truck { 3.4 } else { 2.2 }
+    let w = magnitude(fx)*length+magnitude(fz)*width
+    let d = magnitude(fx)*width+magnitude(fz)*length
+    if travel != 0.0 && fits(s,i,x,z,w,d) {
+        s[v] = fx
+        s[v+1] = fz
+        s[v+2] = speed
+        s[v+4] += travel
+        cover(mut s,i,x,z,w,d,s[b+4])
+    } else if turn != 0.0 && fits(s,i,s[b]+s[v]*travel,s[b+1]+s[v+1]*travel,s[b+2],s[b+3]) {
+        // Keep rolling along the wall when there is no room to rotate.
+        s[b] += s[v]*travel
+        s[b+1] += s[v+1]*travel
+        s[v+2] = speed
+        s[v+4] += travel
+    } else { s[v+2] = 0.0 }
+    s[PX] = s[b]
+    s[PZ] = s[b+1]
+    true
+}

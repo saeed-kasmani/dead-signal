@@ -42,6 +42,7 @@ export function hud(canvas, s) {
   }
   function draw(dt, camera, yaw, touch, names, free, episode, route, kit) {
     c.clearRect(0, 0, W, H)
+    const seat = s[K.SEAT + s[K.SELF]]
     const red = '#ff4142',
       white = '#f4f5f0',
       dark = '#091116ca',
@@ -79,6 +80,18 @@ export function hud(canvas, s) {
         c.restore()
       }
     }
+    if (
+      !seat &&
+      !s[K.NEARBY + s[K.SELF]] &&
+      s[K.PROPS + 196] &&
+      s[K.ELAPSED] < 7 &&
+      !s[K.ADS] &&
+      !s[K.TRIGGER] &&
+      !s[K.ONLINE]
+    ) {
+      rect(24, 159, 139, 24, dark)
+      text(touch ? 'VEHICLES  /  TAP DRIVE' : 'VEHICLES  /  PRESS E', 93, 176, 14, '#81ffe3', 'center')
+    }
     // Player-relative radar. A triangle marks threats outside the camera frustum.
     const rx = 89,
       ry = 89
@@ -97,6 +110,7 @@ export function hud(canvas, s) {
       c.fillStyle = i >= K.YARD && i < 48 ? '#e1eceb91' : '#9bafbf70'
       const w = Math.max(0.32, s[b + 2]),
         d = Math.max(0.32, s[b + 3])
+      if (i >= 56 && (s[K.PROPS + i] === K.CAR || s[K.PROPS + i] === K.TRUCK)) c.fillStyle = '#67fbe1'
       c.fillRect(s[b] - w, s[b + 1] - d, 2 * w, 2 * d)
     }
     c.strokeStyle = '#b4d2d890'
@@ -238,7 +252,11 @@ export function hud(canvas, s) {
       text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
       const area = Math.max(0, Math.min(3, Math.floor((K.LONG_Z - s[K.PZ]) / 60)))
       const district =
-        episode.dispatch && goal?.[3] === episode.chapter && title.startsWith(episode.chapter.toUpperCase())
+        !seat &&
+        !s[K.NEARBY + s[K.SELF]] &&
+        episode.dispatch &&
+        goal?.[3] === episode.chapter &&
+        title.startsWith(episode.chapter.toUpperCase())
           ? episode.district
           : episode.site
             ? episode.chapter
@@ -256,6 +274,8 @@ export function hud(canvas, s) {
       // Radio reports appear on entering a new district. Clear them as
       // soon as the player starts shooting or aiming. Pause retains the text.
       if (
+        !seat &&
+        !s[K.NEARBY + s[K.SELF]] &&
         episode.dispatch &&
         episode.stage % 6 === 0 &&
         s[K.ELAPSED] < 9 &&
@@ -480,7 +500,7 @@ export function hud(canvas, s) {
     }
     const base = h - 29
     const charge = Math.ceil(s[K.RECHARGE + s[K.SELF]])
-    if (episode && !touch) {
+    if (episode && !touch && !seat) {
       rect(w - 241, base - 90, 214, 26, dark)
       text('G   /   ' + ['', 'PULSE', 'JAMMER', 'SUPPLY'][kit], w - 225, base - 72, 15, white)
       text(charge ? charge + ' s' : 'READY', w - 42, base - 72, 15, charge ? gold : '#7cffce', 'right')
@@ -506,68 +526,106 @@ export function hud(canvas, s) {
     rect(w - 31, base - 61, 4, 62, red)
     const weapon = guns[s[K.GUN]],
       ammo = s[weapon.mag]
-    text(weapon.name, w - 224, base - 31, 24)
-    text(weapon.mode, w - 224, base - 13, 12, '#c4cbd0', 'left', 'Plex')
-    text(pad(ammo), w - 110, base - 14, 47, ammo <= 5 ? gold : white, 'right')
-    text('/ ' + (weapon.stock ? pad(s[weapon.stock], 3) : '∞'), w - 99, base - 17, 17, white, 'left', 'Plex')
-    c.shadowColor = '#000'
-    c.shadowBlur = 3
-    if (s[K.GUN] === 4 && s[K.ADS] && !s[K.RELOAD]) {
-      const radius = Math.min(x, y) * 0.82
-      c.save()
-      c.beginPath()
-      c.rect(0, 0, w, h)
-      c.arc(x, y, radius, 0, Math.PI * 2)
-      c.fillStyle = 'rgba(3,6,10,.84)'
-      c.fill('evenodd')
-      c.beginPath()
-      c.arc(x, y, radius, 0, Math.PI * 2)
-      c.strokeStyle = '#1e2329'
-      c.lineWidth = 12
-      c.stroke()
-      for (const dir of [-1, 1]) {
-        rect(x + dir * 6, y - 1, dir * (radius - 6), 2, '#0a1116')
-        rect(x - 1, y + dir * 6, 2, dir * (radius - 6), '#0a1116')
-        for (let i = 1; i <= 8; i++) {
-          rect(x + (i * dir * radius) / 10, y - 5, 1.5, 10, '#0a1116')
-          rect(x - 5, y + (i * dir * radius) / 10, 10, 1.5, '#0a1116')
+    if (seat) {
+      const v = K.FLEET + seat * K.ENGINE
+      const speed = s[v + 2],
+        truck = s[K.PROPS + seat] === K.TRUCK
+      text(truck ? 'CARGO 6×6' : 'SPORT GT', w - 224, base - 31, 19)
+      text(
+        speed < -0.05 ? 'REVERSE' : speed > 0.05 ? 'DRIVE' : 'IDLE',
+        w - 224,
+        base - 13,
+        12,
+        '#7cf4e3',
+        'left',
+        'Plex',
+      )
+      text(pad(Math.round(Math.abs(speed) * 3.6)), w - 84, base - 14, 44, white, 'right')
+      text('KM/H', w - 79, base - 16, 14, white)
+      rect(w - 241, base - 62, 210 * Math.min(1, Math.abs(speed) / (truck ? 13 : 19)), 3, '#7cf4e3')
+      if (Math.abs(speed) < 0.2) {
+        rect(x - 134, Math.max(151, h * 0.24), 268, 33, dark)
+        text(
+          touch ? 'DRAG MOVE TO DRIVE  /  HOLD BRAKE' : 'W S   DRIVE     A D   STEER     SPACE   BRAKE',
+          x,
+          Math.max(151, h * 0.24) + 22,
+          16,
+          '#a4fbee',
+          'center',
+        )
+      }
+    } else {
+      text(weapon.name, w - 224, base - 31, 24)
+      text(weapon.mode, w - 224, base - 13, 12, '#c4cbd0', 'left', 'Plex')
+      text(pad(ammo), w - 110, base - 14, 47, ammo <= 5 ? gold : white, 'right')
+      text(
+        '/ ' + (weapon.stock ? pad(s[weapon.stock], 3) : '∞'),
+        w - 99,
+        base - 17,
+        17,
+        white,
+        'left',
+        'Plex',
+      )
+      c.shadowColor = '#000'
+      c.shadowBlur = 3
+      if (s[K.GUN] === 4 && s[K.ADS] && !s[K.RELOAD]) {
+        const radius = Math.min(x, y) * 0.82
+        c.save()
+        c.beginPath()
+        c.rect(0, 0, w, h)
+        c.arc(x, y, radius, 0, Math.PI * 2)
+        c.fillStyle = 'rgba(3,6,10,.84)'
+        c.fill('evenodd')
+        c.beginPath()
+        c.arc(x, y, radius, 0, Math.PI * 2)
+        c.strokeStyle = '#1e2329'
+        c.lineWidth = 12
+        c.stroke()
+        for (const dir of [-1, 1]) {
+          rect(x + dir * 6, y - 1, dir * (radius - 6), 2, '#0a1116')
+          rect(x - 1, y + dir * 6, 2, dir * (radius - 6), '#0a1116')
+          for (let i = 1; i <= 8; i++) {
+            rect(x + (i * dir * radius) / 10, y - 5, 1.5, 10, '#0a1116')
+            rect(x - 5, y + (i * dir * radius) / 10, 10, 1.5, '#0a1116')
+          }
+        }
+        c.restore()
+      }
+      if (!s[K.ADS] || s[K.RELOAD]) {
+        const k = (s[K.GUN] === 3 ? 20 : 7) + Math.max(0, s[K.COOLDOWN] * 28)
+        for (let j of [-1, 1]) {
+          rect(x - 1, y + j * k, 2, j * 7, white)
+          rect(x + j * k, y - 1, j * 7, 2, white)
         }
       }
-      c.restore()
-    }
-    if (!s[K.ADS] || s[K.RELOAD]) {
-      const k = (s[K.GUN] === 3 ? 20 : 7) + Math.max(0, s[K.COOLDOWN] * 28)
-      for (let j of [-1, 1]) {
-        rect(x - 1, y + j * k, 2, j * 7, white)
-        rect(x + j * k, y - 1, j * 7, 2, white)
+      c.fillStyle = s[K.ADS] || (touch && s[K.ON_TARGET]) ? red : white
+      c.beginPath()
+      c.arc(x, y, 2, 0, Math.PI * 2)
+      c.fill()
+      if (mark > 0) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(Math.PI / 4)
+        for (let j of [-1, 1]) {
+          const color = killed ? red : critical ? gold : white
+          rect(-1.5, j * 7, 3, j * 10, color)
+          rect(j * 7, -1.5, j * 10, 3, color)
+        }
+        c.restore()
+        mark -= dt
       }
-    }
-    c.fillStyle = s[K.ADS] || (touch && s[K.ON_TARGET]) ? red : white
-    c.beginPath()
-    c.arc(x, y, 2, 0, Math.PI * 2)
-    c.fill()
-    if (mark > 0) {
-      c.save()
-      c.translate(x, y)
-      c.rotate(Math.PI / 4)
-      for (let j of [-1, 1]) {
-        const color = killed ? red : critical ? gold : white
-        rect(-1.5, j * 7, 3, j * 10, color)
-        rect(j * 7, -1.5, j * 10, 3, color)
-      }
-      c.restore()
-      mark -= dt
     }
     if (timer > 0) {
       text(bonus, x, y + 55, 18, white, 'center')
       timer -= dt
     }
-    if (s[K.RELOAD]) {
+    if (!seat && s[K.RELOAD]) {
       text('RELOADING', x, y + 85, 15, white, 'center', 'Plex')
       rect(x - 50, y + 94, 100, 3, dark)
       rect(x - 50, y + 94, 100 * (1 - s[K.RELOAD] / s[K.RELOAD_LENGTH]), 3, white)
-    } else if (!ammo) text('OUT OF AMMO   /   SWITCH WEAPON', x, y + 85, 18, gold, 'center')
-    if (!episode && !versus && (s[K.BREAK_TIME] > 0 || banner > 0)) {
+    } else if (!seat && !ammo) text('OUT OF AMMO   /   SWITCH WEAPON', x, y + 85, 18, gold, 'center')
+    if (!seat && !episode && !versus && (s[K.BREAK_TIME] > 0 || banner > 0)) {
       const msg = s[K.BREAK_TIME]
         ? 'WAVE CLEAR   /   NEXT IN ' + Math.ceil(s[K.BREAK_TIME])
         : s[K.WAVE] === 5
@@ -580,6 +638,7 @@ export function hud(canvas, s) {
       for (const b of touch.buttons) {
         if (b.label === 'KIT' && !episode) continue
         const action = b.action ?? b.label
+        if (seat && !['MOVE', 'FIRE', 'II'].includes(action)) continue
         const stick = b.label === 'MOVE' ? touch.stick : null
         const active =
           stick ||
@@ -602,7 +661,14 @@ export function hud(canvas, s) {
           if (s[K.SPRINT]) text('SPRINT', u, v - r - 9, 16, '#7cf4e3', 'center')
         } else {
           const font = Math.max(10, Math.min(19, b.r * 0.42)) / R
-          text(action === 'KIT' && charge ? charge + 's' : action, u, v + font * 0.34, font, white, 'center')
+          text(
+            seat && action === 'FIRE' ? 'BRAKE' : action === 'KIT' && charge ? charge + 's' : action,
+            u,
+            v + font * 0.34,
+            font,
+            white,
+            'center',
+          )
         }
       }
     }

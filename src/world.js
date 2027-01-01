@@ -216,6 +216,12 @@ export function prepareWorld(s, K, ep) {
     s.set([mx, cz, 0.12, 0.12, 3.16], K.COVER + 5 * (52 + i))
     const add = (j, type, x, z, a, b, h) => {
       const k = 56 + i * 35 + j
+      // Leave a departure lane beside each starting vehicle. Keep the
+      // original reservations so later seeded scenery and patrols stay put.
+      if (z + b > 102 && Math.abs(x) - a < 6.2) {
+        blocked.push([x, z, a, b])
+        return
+      }
       s.set([x, z, a, b, h], K.COVER + k * 5)
       s[K.PROPS + k] = kinds.indexOf(type)
       blocked.push([x, z, a, b])

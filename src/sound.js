@@ -4,6 +4,7 @@ export function audio(cfg) {
     master,
     noise,
     rain,
+    engineNode,
     inside = false
   function start() {
     if (!window.AudioContext) return
@@ -59,6 +60,36 @@ export function audio(cfg) {
   }
   return {
     start,
+    door() {
+      play(142, 43, 0.18, 0.4)
+      play(2400, 170, 0.115, 0.175, 0.037, 'noise')
+    },
+    engine(kind, speed = 0, gas = 0) {
+      if (!ctx) return
+      const now = ctx.currentTime
+      if (!kind) {
+        if (engineNode) {
+          engineNode.gain.gain.setTargetAtTime(0, now, 0.036)
+          engineNode.motor.stop(now + 0.25)
+          engineNode = null
+        }
+        return
+      }
+      if (!engineNode) {
+        const motor = ctx.createOscillator(),
+          filter = ctx.createBiquadFilter(),
+          gain = ctx.createGain()
+        motor.type = 'sawtooth'
+        gain.gain.value = 0
+        motor.connect(filter).connect(gain).connect(master)
+        motor.start()
+        engineNode = { motor, filter, gain }
+      }
+      const rpm = 1 + Math.abs(speed) * 0.103 + Math.abs(gas) * 0.36
+      engineNode.motor.frequency.setTargetAtTime((kind === 10 ? 32 : 46) * rpm, now, 0.093)
+      engineNode.filter.frequency.setTargetAtTime(114 * rpm, now, 0.093)
+      engineNode.gain.gain.setTargetAtTime(0.076 + 0.036 * Math.abs(gas), now, 0.085)
+    },
     weather(active, covered = false) {
       inside = covered
       if (active) start()

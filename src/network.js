@@ -1,3 +1,4 @@
+import { fleetState, applyFleet } from './motor.js'
 const K = STATE_OFFSETS
 export const slot = (i) => K.PLAYERS + i * K.PLAYER_SIZE
 // Send dynamic regions only. Both ends build identical static collision boxes
@@ -21,12 +22,14 @@ const ranges = [
 ]
 const size = ranges.reduce((n, [a, b]) => n + b - a, 0)
 export function snapshot(s) {
-  const out = new Float32Array(size)
+  const cars = fleetState(s)
+  const out = new Float32Array(size + cars.length)
   let cursor = 0
   for (const [a, b] of ranges) {
     out.set(s.subarray(a, b), cursor)
     cursor += b - a
   }
+  out.set(cars, size)
   return out.buffer
 }
 export function view(s, id) {
@@ -46,7 +49,7 @@ export function view(s, id) {
   s[K.SELF] = id
 }
 export function applyFrame(s, id, buffer) {
-  if (buffer.byteLength !== size * 4) return false
+  if (buffer.byteLength < (size + K.MAX_PLAYERS) * 4 || buffer.byteLength % 4) return false
   const f = new Float32Array(buffer)
   if (!f.every((v) => Number.isFinite(v) && Math.abs(v) < 1e8)) return false
   let cursor = 0
@@ -54,6 +57,7 @@ export function applyFrame(s, id, buffer) {
     s.set(f.subarray(cursor, cursor + b - a), a)
     cursor += b - a
   }
+  if (!applyFleet(s, f.subarray(size))) return false
   view(s, id)
   return (
     Number.isInteger(s[K.TASK_INDEX]) &&
@@ -78,7 +82,7 @@ export function controls(link, buffer) {
   if (Math.abs(length - 1) > 0.002 || Math.abs(at(K.AIM_Y)) > 0.998) return
   for (let k = K.STRAFE; k < K.LOWER; k++) {
     let value = at(k)
-    if (k === K.SELECT) value = Number.isInteger(value) && value >= 1 && value <= 5 ? value : 0
+    if (k === K.SELECT) value = Number.isInteger(value) && value >= 1 && value <= K.INTERACT ? value : 0
     else if (k >= K.AIM_X && k <= K.AIM_Z) value /= length
     else if (k <= K.WALK) value = Math.min(1, Math.max(-1, value))
     else value = Number(value > 0)

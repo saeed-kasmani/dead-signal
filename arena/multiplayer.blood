@@ -122,6 +122,7 @@ priv fn multiplayer_step(mut s: [f64]) {
     // Move everyone before resolving shots, so each ray sees this tick's poses.
     for i in 0..MAX_PLAYERS {
         let p = player(i)
+        if s[SEAT+i] > 0.0 && (s[p+ACTIVE] == 0.0 || s[p+HP] <= 0.0) { park(mut s,i) }
         if s[p+ACTIVE] == 0.0 { continue }
         s[p+PICKUP] = 0.0
         if s[p+HP] <= 0.0 {
