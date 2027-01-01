@@ -22,6 +22,7 @@ priv fn field_tools(mut s: [f64]) {
         let tool = s[p+GEAR]
         s[p+GEAR] = 0.0
         s[RECHARGE+i] = tick(s[RECHARGE+i])
+        if s[CONDITION] == 5.0 { s[RECHARGE+i] = tick(s[RECHARGE+i]) }
         if s[p+HP] <= 0.0 || (coop && s[p+ACTIVE] == 0.0) || s[RECHARGE+i] > 0.0 { continue }
         if tool == 1.0 {
             for j in 0..SLOTS {

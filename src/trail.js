@@ -18,8 +18,11 @@ export function trail(scene, s, api) {
   decal(
     gate,
     label(
-      (s[K.SITE] === 17 ? 'SHUTTLE  0' : s[K.STAGE] + 1 < K.STAGES ? 'RALLY  0' : 'EXTRACT  0') +
-        s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1) + 2],
+      (s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1)] === K.BOARD
+        ? 'SHUTTLE  0'
+        : s[K.STAGE] + 1 < K.STAGES
+          ? 'RALLY  0'
+          : 'EXTRACT  0') + s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1) + 2],
       '#102328',
       '#80ffe4',
       135,
@@ -70,7 +73,7 @@ export function trail(scene, s, api) {
       previous = ''
       pathTo = guideFor(s, K)
     }
-    gate.visible = s[K.SITE] === 0 || s[K.SITE] >= 17
+    gate.visible = [K.EXTRACT, K.BOARD].includes(s[K.TASKS + 3 * (s[K.TASK_COUNT] - 1)])
     gate.position.set(s[K.EXIT_X], 0, s[K.EXIT_Z])
     const target = destination(s, K)
     const kind = s[K.TASKS + s[K.TASK_INDEX] * 3]

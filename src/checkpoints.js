@@ -39,6 +39,14 @@ export function checkpoint(id, online = false) {
     }
     if (!ranges.every(([a, b], i) => data.rows[i]?.length === b - a && data.rows[i].every(Number.isFinite)))
       return null
+    if (data.version === 22 && !data.legacy) data.legacy = 22
+    if (
+      data.decisions &&
+      (data.decisions.length !== K.AI_SEED - K.MIND + 1 ||
+        !Array.isArray(data.decisions) ||
+        !data.decisions.every((v) => Number.isFinite(v) && Math.abs(v) <= 2147483647))
+    )
+      return null
     const head = data.rows[0]
     if (
       head[K.END] ||
@@ -72,11 +80,12 @@ export function saveRun(ep, s, yaw, pitch, names = null) {
   if (!ep || !!s[K.ONLINE] !== !!names || s[K.HP] <= 0 || s[K.END]) return false
   try {
     const data = {
-      version: 22,
-      legacy: !ep.site,
+      version: 23,
+      legacy: ep.legacy ?? !ep.site,
       stage: ep.stage,
       yaw,
       pitch,
+      decisions: Array.from(s.subarray(K.MIND, K.AI_SEED + 1)),
       rows: ranges.map(([a, b]) => Array.from(s.subarray(a, b))),
     }
     if (names) {
@@ -97,6 +106,7 @@ export function saveRun(ep, s, yaw, pitch, names = null) {
 }
 export function restore(s, data) {
   ranges.forEach(([a], i) => s.set(data.rows[i], a))
+  if (data.decisions) s.set(data.decisions, K.MIND)
   s[K.RESULT] = s[K.PICKUP] = 0
 }
 export function clearRun(id, online) {

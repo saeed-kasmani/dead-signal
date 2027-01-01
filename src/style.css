@@ -2014,10 +2014,36 @@ body > #scoreboard {
   border-color: #76fce1;
   box-shadow: inset 0 -3px #76fce1;
 }
-.tripPhoto {
-  aspect-ratio: 2.38;
-  background-size: 300% 600%;
-  background-position: center;
+.actHead {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #354751;
+}
+.actPhoto {
+  flex: 0 0 min(28%, 200px);
+  aspect-ratio: 200/114;
+  background-size: 900% 1500%;
+}
+#tripStops .actHead small {
+  display: block;
+  margin-top: 6px;
+  color: #88e4d4;
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+}
+#tripStops .actHead strong {
+  color: #ffbd72;
+}
+#tripStops .actHead p {
+  margin-top: 5px;
+  color: #f5f5f1;
+  font-size: 18px;
+}
+#tripStops li[aria-current] {
+  background: #153136;
 }
 #tripStops li > div:last-child {
   padding: 12px 15px 16px;
@@ -2051,9 +2077,11 @@ body > #scoreboard {
   #tripStops {
     grid-template-columns: repeat(2, 1fr);
   }
-  .tripPhoto {
-    height: 92px;
-    aspect-ratio: auto;
+  .actPhoto {
+    flex-basis: 134px;
+  }
+  #tripStops .actHead p {
+    font-size: 16px;
   }
 }
 #itinerary header {
@@ -2063,18 +2091,4 @@ body > #scoreboard {
 }
 #itinerary header div {
   display: block;
-}
-.atlasTile {
-  position: relative;
-  overflow: hidden;
-}
-.atlasTile::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  aspect-ratio: 288/177;
-  transform: translateY(-50%);
-  background: var(--atlas) var(--tile) / 300% 600% no-repeat;
 }

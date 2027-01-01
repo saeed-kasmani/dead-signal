@@ -132,18 +132,14 @@ async function classic() {
   await guest.goto(link)
   await guest.click('#connect')
   await host.waitForSelector('#startMatch:enabled')
-  await guest.waitForFunction(() =>
-    document.querySelector('#objective').textContent.includes('Frost Array'),
-  )
+  await guest.waitForFunction(() => document.querySelector('#objective').textContent.includes('Frost Array'))
   if (process.env.FULL_ROOM) {
     for (const name of ['Charlie', 'Delta', 'Echo']) {
       const extra = await open(link)
       await extra.fill('#callsign', name)
       await extra.click('#connect')
       if (name === 'Echo') {
-        await extra.waitForFunction(() =>
-          document.querySelector('#roomStatus').textContent.includes('full'),
-        )
+        await extra.waitForFunction(() => document.querySelector('#roomStatus').textContent.includes('full'))
         await extra.click('#backRoom')
       } else await extra.waitForSelector('#roster div')
     }
@@ -187,8 +183,7 @@ async function deathmatch() {
     } else await p.waitForSelector('#roster div')
   }
   const players = pages.slice(0, 8)
-  for (const team of [0, 1])
-    assert.equal(await host.locator('#roster [data-team="' + team + '"]').count(), 4)
+  for (const team of [0, 1]) assert.equal(await host.locator('#roster [data-team="' + team + '"]').count(), 4)
   console.log('Eight players, balanced teams and ninth player refused')
   const [, opponent, ally] = players
   for (const p of [host, opponent, ally]) {
@@ -297,17 +292,17 @@ async function cooperativeCampaign() {
       },
       { player, target },
     )
-  await move(1, K.SUPPLY)
+  await move(1, K.POINTS)
   await guest.waitForFunction(() => state[K.TASK_VALUE] > 0.3)
   await step(1)
   await move(0, K.POINTS + 6)
   await step(2)
-  await host.evaluate(() => (state[K.BOARDS + state[K.POINTS + 14]] = 0))
+  await host.evaluate(() => (state[K.CAMERAS + 2 * K.CAMERA_SIZE + 2] = 0))
   await step(3)
-  await move(0, K.EXIT_X)
+  await move(0, K.POINTS + 18)
   await host.waitForTimeout(400)
   assert.equal(await host.evaluate(() => state[K.END]), 0)
-  await move(1, K.EXIT_X)
+  await move(1, K.POINTS + 18)
   await Promise.all(
     squad.map((p) => p.waitForFunction(() => state[K.STAGE] === 1 && state[K.TASK_INDEX] === 0)),
   )
@@ -341,7 +336,7 @@ async function cooperativeCampaign() {
       ),
     ),
   )
-  // Twin locks allows one teammate on each pressure plate.
+  // The customs bay allows one teammate on each pressure plate.
   await host.evaluate(() => {
     state[K.TASK_INDEX] = 1
     state[K.TASK_VALUE] = 0
@@ -354,6 +349,8 @@ async function cooperativeCampaign() {
   await host.evaluate(() => {
     state[K.STAGE] = K.STAGES - 1
     state[K.TASK_INDEX] = 3
+    state[K.TASKS + 9] = K.TEAM_UP
+    state[K.POINTS + 21] = 0
   })
   await move(0, K.POINTS + 18)
   await move(1, K.POINTS + 18)

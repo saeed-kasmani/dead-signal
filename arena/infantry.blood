@@ -94,6 +94,10 @@ priv fn sight(s: [f64], x: f64, y: f64, z: f64) -> bool {
 // Pick a pair of points: one protected, one with a line of fire. A low
 // obstacle supports a vertical peek. At a tall one step around the end.
 priv fn position(mut s: [f64], a: u64, t: u64) {
+    let slot_id = (a-ENEMIES)/STRIDE
+    initiative(mut s,slot_id)
+    let drive = s[mind(slot_id)+1]
+    let ideal = if s[a+3] < 34.0 { 15.0 } else { 7.5+drive*6.5 }
     let best = 10000.0
     let post = 0.0
     let last = s[t+LAST_POST]
@@ -119,7 +123,7 @@ priv fn position(mut s: [f64], a: u64, t: u64) {
             let range = dist(x,z,s[PX],s[PZ])
             if range < (if breach { 2.15 } else { 4.0 }) || inside(s,x,0.0,z,0.4) || !clear_path(s,x,z,px,pz) { continue }
             if sight(s,x,0.98,z) || !sight(s,px,1.53,pz) { continue }
-            let cost = dist(s[a],s[a+2],x,z)+0.039*sq(range-11.0)
+            let cost = dist(s[a],s[a+2],x,z)+0.039*sq(range-ideal)+roll(mut s,slot_id)*3.65
             if breach && !indoors(s,px,pz) { cost += 24.0 }
             if last == (i+1).to_f64() { cost += 18.0 }
             if !clear_path(s,s[a],s[a+2],x,z) { cost += 2.4 }
@@ -143,6 +147,7 @@ priv fn position(mut s: [f64], a: u64, t: u64) {
         s[t+HIDE_Z] = s[a+2]
         s[t+PEEK_X] = s[a]
         s[t+PEEK_Z] = s[a+2]
+        side_step(mut s,a,slot_id,t)
     } else if post == 0.0 {
         // Player behind solid cover: approach their position and reassess.
         s[t+HIDE_X] = s[PX]
@@ -176,9 +181,10 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
     s[a+9] = tick(s[a+9])
     s[t+TRACER] = tick(s[t+TRACER])
     if s[TASK_COUNT] > 0.0 && !watch(mut s,a,slot,t) { return }
+    let drive = s[mind(slot)+1]
     let mode = s[t+PHASE]
     let flanked = dist(s[PX],s[PZ],s[t+SOURCE_X],s[t+SOURCE_Z]) > 4.0
-    if mode == 4.0 && s[a+9] > 0.06 {
+    if (mode == 4.0 || mode == 3.0) && s[a+9] > 0.06 {
         // Break off a burst when hit and recover behind the chosen obstacle.
         s[t+PHASE] = 5.0
         s[t+VOLLEYS] += 1.0
@@ -190,34 +196,57 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
         let z = s[t+WAY_Z]
         if (flanked && indoors(s,s[PX],s[PZ])) || (x == s[a] && z == s[a+2] && (x != s[t+HIDE_X] || z != s[t+HIDE_Z])) {
             s[t+PHASE] = 0.0
-        } else if advance(mut s,a,t,x,z,4.2) {
+        } else if advance(mut s,a,t,x,z,3.55+drive*1.55) {
             if x == s[t+HIDE_X] && z == s[t+HIDE_Z] {
                 s[t+PHASE] = 2.0
-                s[a+5] = 0.68+0.16*(slot%3).to_f64()
+                s[a+5] = wait_in_cover(mut s,a,slot)
             } else { next_leg(mut s,a,t) }
         }
     } else if mode == 2.0 {
-        if s[a+5] == 0.0 { s[t+PHASE] = 3.0 }
+        if s[a+5] == 0.0 {
+            // Occasionally abandon a watched edge or make a short false peek.
+            let choice = roll(mut s,slot)
+            if s[t+LAST_POST] > 0.0 && choice < (if under_fire(s,a) { 0.54 } else { 0.085 }) {
+                s[t+PHASE] = 0.0
+            } else if choice > 0.86 && s[t+VOLLEYS] == 0.0 {
+                s[t+PHASE] = 6.0
+                s[a+5] = 0.19+roll(mut s,slot)*0.16
+            } else { s[t+PHASE] = 3.0 }
+        }
+    } else if mode == 6.0 {
+        if s[a+5] == 0.0 || s[a+9] > 0.0 { s[t+PHASE] = 5.0 }
+        else {
+            let x = (s[t+PEEK_X]+s[t+HIDE_X])*0.5
+            let z = (s[t+PEEK_Z]+s[t+HIDE_Z])*0.5
+            advance(mut s,a,t,x,z,3.45)
+        }
     } else if mode == 3.0 {
         let x = s[t+PEEK_X]
         let z = s[t+PEEK_Z]
-        if advance(mut s,a,t,x,z,2.95) {
+        if advance(mut s,a,t,x,z,2.4+drive*1.45) {
             s[t+PHASE] = 4.0
-            s[a+5] = 0.59-s[LEVEL]*0.11
-            s[t+BURST] = 3.0
+            s[a+5] = 0.38+roll(mut s,slot)*0.39-s[LEVEL]*0.11
+            s[t+BURST] = next_burst(mut s,slot,dist(x,z,s[PX],s[PZ]))
         }
     } else if mode == 4.0 {
+        // Riflemen in the open keep moving across their checked lane
+        // as they fire. Retreat follows the same unobstructed segment.
+        if s[t+LAST_POST] == 0.0 && drive > 0.45 && s[t+BURST] <= 3.0 {
+            let dx = s[t+HIDE_X]-s[t+PEEK_X]
+            let dz = s[t+HIDE_Z]-s[t+PEEK_Z]
+            advance(mut s,a,t,s[t+PEEK_X]+dx*0.42,s[t+PEEK_Z]+dz*0.42,1.74)
+        }
         if s[a+5] == 0.0 {
             if !sight(s,s[a],s[a+1],s[a+2]) {
                 s[t+PHASE] = 0.0
             } else {
                 let x = s[PX]-s[a]
                 let z = s[PZ]-s[a+2]
-                let scatter = (s[t+BURST]-2.0)*(0.045-s[LEVEL]*0.011)
+                let scatter = (if s[t+BURST] == 2.0 { 0.0 } else { 2.0*roll(mut s,slot)-1.0 })*(0.055-s[LEVEL]*0.011)
                 launch(mut s,a,x+scatter*z,s[EYE]-s[a+1]-0.08,z-scatter*x)
                 s[t+TRACER] = 0.085
                 s[t+BURST] -= 1.0
-                s[a+5] = 0.14
+                s[a+5] = 0.115+roll(mut s,slot)*0.078
                 if s[t+BURST] == 0.0 {
                     s[t+PHASE] = 5.0
                     s[t+VOLLEYS] += 1.0
@@ -227,9 +256,10 @@ priv fn infantry(mut s: [f64], a: u64, slot: u64) {
     } else {
         let x = s[t+HIDE_X]
         let z = s[t+HIDE_Z]
-        if advance(mut s,a,t,x,z,3.7) {
-            s[t+PHASE] = if s[t+VOLLEYS] >= 2.0 || flanked { 0.0 } else { 2.0 }
-            s[a+5] = 1.12+(slot%8).to_f64()*0.08-s[LEVEL]*0.22
+        if advance(mut s,a,t,x,z,3.6+drive*1.4) {
+            let change = s[t+VOLLEYS] >= 3.0 || flanked || (s[t+VOLLEYS] > 0.0 && roll(mut s,slot) < 0.49)
+            s[t+PHASE] = if change { 0.0 } else { 2.0 }
+            s[a+5] = wait_in_cover(mut s,a,slot)+0.28
         }
     }
     let crouch = if s[t+PHASE] == 2.0 { 1.0 } else { 0.0 }

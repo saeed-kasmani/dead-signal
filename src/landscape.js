@@ -291,5 +291,5 @@ export function landscape(scene, s, sun, hemi, api) {
       glow(scene, x, 4, 2, lamp.color, 1.1, 0.45)
     }
   }
-  batch(g)
+  batch(g, long)
 }

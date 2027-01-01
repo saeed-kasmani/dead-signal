@@ -1,0 +1,69 @@
+namespace arena;
+
+// Each soldier owns a random stream, a movement bias and a preferred
+// search side. Advance only at decision boundaries so replays from a
+// checkpoint are repeatable and render rate never changes the outcome.
+priv fn mind(slot: u64) -> u64 { MIND+slot*MIND_SIZE }
+priv fn roll(mut s: [f64], slot: u64) -> f64 {
+    let k = mind(slot)
+    let seed = s[k].to_u64()
+    if seed == 0 { seed = 1+(s[AI_SEED].to_u64()+7919*(slot+1))%2147483646 }
+    s[k] = (seed*48271%2147483647).to_f64()
+    s[k]/2147483647.0
+}
+
+priv fn initiative(mut s: [f64], slot: u64) {
+    let k = mind(slot)
+    s[k+1] = roll(mut s,slot)
+    s[k+2] = (if roll(mut s,slot) < 0.5 { -1.0 } else { 1.0 })*(2.0+3.0*roll(mut s,slot))
+}
+
+// Aiming straight at a soldier makes them more reluctant to expose
+// themselves, especially during sustained fire. No prediction through walls.
+priv fn under_fire(s: [f64], a: u64) -> bool {
+    if s[TRIGGER] == 0.0 && s[COOLDOWN] == 0.0 { return false }
+    let dx = s[a]-s[PX]
+    let dz = s[a+2]-s[PZ]
+    dx*s[AIM_X]+dz*s[AIM_Z] > 0.91*larger(0.1,(dx*dx+dz*dz).sqrt()) && sight(s,s[a],1.58,s[a+2])
+}
+
+// If there is no viable cover pair, pick a clear lateral firing lane.
+// Try both flanks and several step lengths before holding ground.
+priv fn side_step(mut s: [f64], a: u64, slot: u64, t: u64) {
+    let x = s[a]
+    let z = s[a+2]
+    let d = larger(0.1,dist(x,z,s[PX],s[PZ]))
+    let dx = (s[PX]-x)/d
+    let dz = (s[PZ]-z)/d
+    let k = mind(slot)
+    let advance_by = if d < 6.0 || s[a+3] < 34.0 { -1.8 } else if d > 12.0 { 2.7*s[k+1] } else { 0.0 }
+    for i in 0..4u64 {
+        let scale = if i > 1 { 0.46 } else { 1.0 }
+        let side = if i%2 == 0 { s[k+2] } else { -s[k+2] }
+        let u = x+(dx*advance_by-dz*side)*scale
+        let v = z+(dz*advance_by+dx*side)*scale
+        if sq(u) > sq(bound_x(s)-0.6) || sq(v) > sq(bound_z(s)-0.6) { continue }
+        if !clear_path(s,x,z,u,v) || !sight(s,u,1.53,v) { continue }
+        let occupied = false
+        for j in 0..SLOTS {
+            let b = ENEMIES+j*STRIDE
+            if j != slot && s[b+3] > 0.0 && dist(u,v,s[b],s[b+2]) < 1.5 { occupied = true }
+        }
+        if occupied { continue }
+        s[t+PEEK_X] = u
+        s[t+PEEK_Z] = v
+        return
+    }
+}
+
+priv fn next_burst(mut s: [f64], slot: u64, d: f64) -> f64 {
+    let pick = roll(mut s,slot)
+    if d > 18.0 { if pick < 0.6 { 2.0 } else { 3.0 } }
+    else if pick < 0.22 { 2.0 } else if pick < 0.68 { 3.0 } else { 4.0 }
+}
+
+priv fn wait_in_cover(mut s: [f64], a: u64, slot: u64) -> f64 {
+    let defensive = s[a+3] < 35.0 || under_fire(s,a)
+    let delay = 0.32+roll(mut s,slot)*0.84-s[LEVEL]*0.1
+    if defensive { delay+0.38 } else { delay }
+}

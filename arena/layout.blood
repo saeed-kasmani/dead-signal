@@ -212,5 +212,16 @@ pub const CASE_Z: u64 = 11758
 pub const ARC: u64 = 11759
 pub const BLAST_X: u64 = 11760
 pub const BLAST_Z: u64 = 11761
+pub const CONDITION: u64 = 11762
 pub const POINTS: u64 = 11800
 pub const BOARD: f64 = 43.0
+// Host-only decisions. 48 triples fit after the five objective points.
+pub const MIND: u64 = 11840
+pub const MIND_SIZE: u64 = 3
+pub const AI_SEED: u64 = 11984
+// Renderer feedback stays local, outside physics, replication and saves.
+pub const FRAME_TIME: u64 = 11985
+pub const FRAME_SUM: u64 = 11986
+pub const FRAME_COUNT: u64 = 11987
+pub const FRAME_SCALE: u64 = 11988
+pub const HEADROOM: u64 = 11989

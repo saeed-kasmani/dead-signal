@@ -1,4 +1,5 @@
 import { locations } from './catalog.js'
+import { identity } from './district-art.js'
 import * as T from 'three'
 import { wall, floor, paint } from './surfaces.js'
 import block from '../assets/rock.webp'
@@ -56,6 +57,7 @@ export function district(scene, s, api) {
   const id = location.theme ?? s[K.MAP_ID],
     desert = id === 1,
     ice = id === 2
+  const design = identity(s[K.ROUTE])
   const site = group(scene)
   const panels = tiled(wall, [0xb2bfbe, 0xffe5b8, 0xafbfcb][id], 1.7, 1.1)
   if (desert) {
@@ -68,6 +70,7 @@ export function district(scene, s, api) {
       t.repeat.set(1.6, 1.3)
     }
   }
+  if (design) panels.color.lerp(new T.Color(design.accent), 0.18)
   const deck = tiled(floor, desert ? 0xb39677 : 0x899299, 3, 2)
   deck.metalness = 0.08
   const trim = paint(desert ? 0x61432c : 0x344350),
@@ -131,7 +134,8 @@ export function district(scene, s, api) {
   const rooms = []
   const roofLight = new T.SpotLight(0xfff4db, 0, 12, 1.27, 0.62, 1.55)
   roofLight.castShadow = true
-  roofLight.shadow.mapSize.set(1024, 1024)
+  const shadowSize = matchMedia('(pointer:coarse)').matches ? 512 : 768
+  roofLight.shadow.mapSize.set(shadowSize, shadowSize)
   roofLight.shadow.camera.near = 0.18
   roofLight.shadow.bias = -0.00045
   roofLight.shadow.normalBias = 0.014
@@ -160,7 +164,12 @@ export function district(scene, s, api) {
     o.rotation.y = Math.atan2(s[m + 3], s[m + 2])
     rooms.push(o)
     const number = label('0' + (i + 1), null, '#ece2c5', 225)
-    const title = label(names[i], '#1b292b', '#efe6d0', 133)
+    const title = label(
+      design && i % 2 === 0 ? design.district.toUpperCase() : names[i],
+      '#1b292b',
+      '#efe6d0',
+      133,
+    )
     const sign = (i + s[K.MAP_ID]) % 2 === 0 ? 1 : -1
     const warm = desert || i % 2 === 1
     const hue = warm ? 0xffbe75 : 0xc7e8ff
@@ -368,7 +377,7 @@ export function district(scene, s, api) {
       decal(crate, semidark, 0, 0.018, 0, 2 * s[b + 2] + 1.8, 2 * s[b + 3] + 1.8, true)
     }
   }
-  batch(site)
+  batch(site, !!s[K.TASK_COUNT])
   return {
     roofLight,
     update(camera) {

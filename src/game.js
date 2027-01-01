@@ -80,6 +80,7 @@ function save() {
   } catch {}
 }
 const sound = audio(cfg)
+let frameDue = 0
 let mode = 'home',
   scene = null,
   yaw = 0,
@@ -369,7 +370,16 @@ function screen(next) {
         ? (last ? 'SERIES' : 'EPISODE') + ' <b>CLEAR</b>'
         : 'MISSION <b>FAILED</b>'
     $('brief').textContent =
-      episode.chapter + '  /  ' + (episode.stage + 1) + ' of ' + K.STAGES + '  /  ' + info
+      won && episode.ending
+        ? episode.ending + '  ' + info
+        : (episode.district ?? episode.chapter) +
+          '  /  ' +
+          (episode.stage + 1) +
+          ' of ' +
+          K.STAGES +
+          '  /  ' +
+          info +
+          (pause && episode.dispatch ? '  ' + episode.dispatch + '  ' + episode.report : '')
     $('deploy').querySelector('span').textContent = pause
       ? 'Resume'
       : won
@@ -387,7 +397,10 @@ function screen(next) {
     document.querySelector('h1').textContent = 'ONLINE'
     $('brief').textContent =
       episode && episode.goals[s[K.TASK_INDEX]]
-        ? episode.name + ' / ' + describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE])
+        ? episode.name +
+          ' / ' +
+          describe(episode.goals[s[K.TASK_INDEX]], s[K.TASK_VALUE]) +
+          (episode.dispatch ? '  ' + episode.dispatch + '  ' + episode.report : '')
         : 'Match in progress. Resume to take control.'
   }
   $('best').textContent = pad(cfg.best, 6)
@@ -400,6 +413,7 @@ const room = rooms(
   infantryReady,
   story,
   (id, mission) => {
+    s[K.AI_SEED] = Math.floor(Math.random() * 2147483646) + 1
     wasm.step(ptr, s.length, 1)
     episode = mission
     room.prepare()
@@ -433,6 +447,7 @@ function play(data = null, carry = null) {
     s[K.MAP_ID] = cfg.map
     s[K.GUN] = cfg.gun
     if (episode) setupEpisode(s, K, episode)
+    s[K.AI_SEED] = Math.floor(Math.random() * 2147483646) + 1
     wasm.step(ptr, s.length, 1)
     yaw = pitch = 0
     if (data) {
@@ -827,6 +842,13 @@ function frame(now) {
     }
     return
   }
+  // Browsers on high-refresh displays may request 120 or 240 draws a
+  // second. Keep the fixed simulation step and avoid duplicate frames.
+  const target = 1000 / 60
+  if (now < frameDue - 0.7) return
+  frameDue = Math.max(frameDue + target, now + target * 0.5)
+  s[K.FRAME_TIME] = (now - prev) / 1000
+  wasm.step(ptr, s.length, 4)
   const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000))
   prev = now
   acc += dt

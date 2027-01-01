@@ -189,7 +189,9 @@ export function soldier(scene, map, glow, ally = false) {
     )
     const model = new T.SkinnedMesh(geometry, suit)
     model.bind(new T.Skeleton(bones, inverse), new T.Matrix4())
-    model.frustumCulled = false
+    // A conservative bound covers standing, kneeling and fallen poses.
+    // Avoid skinning every vertex on the CPU to recompute it per frame.
+    model.boundingSphere = new T.Sphere(vec(0, 0.9, 0), 2.25)
     model.castShadow = model.receiveShadow = true
     g.add(model)
   }
@@ -257,6 +259,7 @@ export function soldier(scene, map, glow, ally = false) {
     )
     patch.position.set(0.036 * side, -0.128, 0.011)
     patch.rotation.z = side * 0.27
+    patch.userData.team = true
     arm.add(patch)
     fit(shin, pads, 0, -0.013, 0.082, 0.126, 0.14, 0.046, 0.021)
     fit(shin, webbing, 0, -0.017, 0.108, 0.103, 0.112, 0.019, 0.008)
@@ -290,6 +293,12 @@ export function soldier(scene, map, glow, ally = false) {
   ground.rotation.x = -Math.PI / 2
   ground.position.y = 0.059
   g.add(ground)
+  const detail = []
+  g.traverse((part) => {
+    if (part.isMesh && !part.isSkinnedMesh && part !== rig && part !== ground && !part.userData.team)
+      detail.push(part)
+  })
+  let close = true
   let airborne = 0,
     land = 0,
     kick = 0,
@@ -306,7 +315,13 @@ export function soldier(scene, map, glow, ally = false) {
   function pose(s, a, i, dt, player = 0) {
     const t = (player ? K.POSES : K.TACTICS) + i * K.RECORD
     const style = (i + map + (player ? 1 : 0)) % 4
-    faceSkin.geometry = faceMesh(style)
+    const range2 = (s[a] - s[K.PX]) ** 2 + (s[a + 2] - s[K.PZ]) ** 2
+    const limit = (s[K.ADS] ? 56 : 21) + (close ? 2 : 0)
+    if (range2 < limit * limit !== close) {
+      close = !close
+      for (const mesh of detail) mesh.visible = close
+    }
+    if (close) faceSkin.geometry = faceMesh(style)
     const alive = s[a + 3] > 0
     fallen = alive ? 0 : fallen + dt * 1.8
     const vx = s[a] - g.position.x,

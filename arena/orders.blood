@@ -64,6 +64,7 @@ priv fn field_order(mut s: [f64], i: u64, kind: f64) {
     let clear = true
     let riding = false
     let holder = false
+    let carrying = s[TASKS] == LOAD_CASE && i > 0 && (kind == DELIVER || s[TASKS+3*(i-1)] != DELIVER)
     s[ARC] = tick(s[ARC])
     s[PAD_A] = tick(s[PAD_A])
     s[PAD_B] = tick(s[PAD_B])
@@ -93,7 +94,7 @@ priv fn field_order(mut s: [f64], i: u64, kind: f64) {
         if kind == SCOPE && observe(s,p,x,3.2,z) { observed = true }
         if kind == TRACK && observe(s,p,s[a],s[a+1],s[a+2]) { observed = true }
         if kind == ESCORT && dist(s[p+PX],s[p+PZ],31.5,85.0-s[TASK_VALUE]) < 9.0 { riding = true }
-        if s[SITE] == 1.0 && (i == 1 || kind == DELIVER) {
+        if carrying {
             if s[CARRIER] == 0.0 && dist(s[p+PX],s[p+PZ],s[CASE_X],s[CASE_Z]) < 2.4 { s[CARRIER] = (j+1).to_f64() }
             if s[CARRIER] == (j+1).to_f64() {
                 holder = true
@@ -103,7 +104,7 @@ priv fn field_order(mut s: [f64], i: u64, kind: f64) {
             }
         }
     }
-    if s[SITE] == 1.0 && (i == 1 || kind == DELIVER) && !holder { s[CARRIER] = 0.0 }
+    if carrying && !holder { s[CARRIER] = 0.0 }
     if kind == LOAD_CASE && present {
         s[CASE_X] = x
         s[CASE_Z] = z
@@ -173,9 +174,36 @@ priv fn field_order(mut s: [f64], i: u64, kind: f64) {
     if s[TASK_VALUE]+0.000001 < goal { return }
     if kind == LURE { radio_call(mut s,x,z) }
     if kind == DELIVER { s[CARRIER] = 0.0 }
-    if s[SITE] == 5.0 && i == 0 { s[DEADLINE] = 44.0-s[LEVEL]*6.0 }
+    if i == 0 && s[TASKS+3] == SPRINT_TO { s[DEADLINE] = 44.0-s[LEVEL]*6.0 }
     if kind == CHARGE { s[DEADLINE] = 72.0-s[LEVEL]*8.0 }
     s[TASK_INDEX] += 1.0
     s[TASK_VALUE] = 0.0
     if s[TASK_INDEX] >= s[TASK_COUNT] { s[END] = 1.0 }
+}
+
+// Resolve mission markers after world generation on both host and guests.
+// A district may assign its building and supply point different numbers.
+priv fn place_orders(mut s: [f64]) {
+    if s[SITE] == 0.0 || s[SITE] == 18.0 { return }
+    for i in 0..s[TASK_COUNT].to_u64() {
+        let q = TASKS+3*i
+        let kind = s[q]
+        let m = POINTS+i*6
+        if kind == BOARD || kind == EXTRACT {
+            s[m] = s[EXIT_X]
+            s[m+1] = s[EXIT_Z]
+            continue
+        }
+        if kind < TAKE { continue }
+        let c = CAMERAS+(s[q+2].to_u64()-1)*CAMERA_SIZE
+        let b = ROOMS+s[c+11].to_u64()*4
+        let indoor = kind == ROOF || kind == BREACH || kind == SWEEP || kind == DELIVER || kind == SNEAK || kind == DEFEND
+        let point = if indoor { b } else { SUPPLY+s[c+10].to_u64()*3 }
+        s[m] = s[point]+(if kind == BREACH { 8.5 } else { 0.0 })
+        s[m+1] = s[point+1]
+        s[m+2] = s[c+11]
+        s[m+3] = if kind == ROOF || kind == DEFEND { 1.0 } else { 0.0 }
+        s[m+4] = s[b]
+        s[m+5] = s[b+1]
+    }
 }

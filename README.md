@@ -2,7 +2,7 @@
 
 **[Play Dead Signal in your browser](https://saeed-kasmani.github.io/dead-signal/)**
 
-**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.2.0
+**Developed by [Saeed Kasmani](https://github.com/saeed-kasmani)** · Version 2.3.0
 
 Dead Signal is a browser FPS with offline solo play and **online rooms for up to eight players**. Play team deathmatch with friends, challenge each other in a free-for-all or defend the district against riflemen and drones.
 
@@ -10,9 +10,11 @@ Dead Signal is a browser FPS with offline solo play and **online rooms for up to
 
 ## Campaign · Solo or 2–4 friends
 
-Start **Campaign → Dead Air → First Contact**. Nine series contain **45 episodes**. Finish all five episodes in a series to open the next one. Each episode has **18 distinct stages and 72 objectives**. Select **Route** in the briefing to preview the stops and their objectives. A rescue tram moves only while someone stays beside it. A cargo case slows its carrier. At the neon arcade, your choice of entrance changes the next objective.
+Start **Campaign → Dead Air → First Contact**. Ada, an ambulance dispatcher, is the only person getting through a citywide radio blackout. Trace her call from Relay Ward through the East Loop to Mercy Hill. In **Power Cycle**, follow the missing utility crew through the substations and restart a mill generator before the hospital loses power.
 
-The opening and finale take place in the series’ home region. The 16 missions in between take you through all nine regions in an episode-specific order. Each stage has a different mission and landmark within that episode. Later episodes revisit these settings with changed streets, supporting objectives and approaches. See the [stage guide](docs/PLAYING.md#stage-guide).
+Each of the **45 episodes** has its own three-act story, 18 stages and 72 objectives. Select **Route** to preview the district, conditions and assignments for each act. The campaign has 135 named districts built with nine regional environments. The 810 stages each have a distinct combination of objectives. They share gameplay mechanics and scenery assets. Complete all five episodes of a series to unlock the next one. See the [stage guide](docs/PLAYING.md#stage-guide) and [45 episode routes](docs/PLAYING.md#episode-routes).
+
+Guards can fake a peek, switch firing positions, move sideways in the open or hold back under fire. Watch for changes in visibility, camera coverage and how far gunshots carry. An alarm at a quiet crossing plays out differently from one at a fortified gate.
 
 **Pause → Save game** records your position, health, ammo, threats and objective progress. Open **Campaign → Continue game** on the same browser and device. Solo play also saves at checkpoints. In co-op the host keeps a separate squad save. [How to save and resume](docs/PLAYING.md#save-and-resume)
 
@@ -62,7 +64,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 
 ## Inside the game
 
-- **Nine campaign locations** include a container port, steelworks, jungle laboratory, neon transit hub, mountain dishes and canyon vault. Survival and competitive matches use the original three maps.
+- **Nine regional environments** include a container port, steelworks, jungle laboratory, neon transit hub, mountain dishes and canyon vault. Survival and competitive matches use the original three maps.
 - **Four numbered buildings per campaign stage** have stairs, two playable floors, cover and multiple entrances. Soldiers move between firing positions, duck behind equipment and follow you inside.
 - **Five weapons** range from a pistol and submachine gun to a pump shotgun and a scoped marksman rifle.
 - **Animated soldiers** have fitted faces and articulated movement, with foot planting, recoil, landing and reload animations. Soldier kills produce a brief blood splash, droplets and ground marks. Turn off **Blood effects** in Settings to hide them.
@@ -82,7 +84,7 @@ The HTML file contains the game, artwork, models, fonts, sound effects and compi
 
 ## Build from source
 
-[Blood](https://github.com/anomalyco/blood) runs the simulation through WebAssembly. JavaScript handles browser input, Three.js rendering and Web Audio. To rebuild the browser game with the supplied WebAssembly module, use Node.js 22 and run these commands from the repository root.
+[Blood](https://github.com/anomalyco/blood) runs the game simulation through WebAssembly, including infantry decisions, mission rules, movement, weapons, multiplayer combat and adaptive resolution. JavaScript handles browser input, Three.js rendering and Web Audio. To rebuild the browser game with the supplied WebAssembly module, use Node.js 22 and run these commands from the repository root.
 
 ```sh
 npm ci
@@ -92,6 +94,7 @@ npm run test:browser
 npm run test:touch
 npm run test:gyro
 npm run test:campaign
+npm run test:render
 npm run test:coop
 ```
 

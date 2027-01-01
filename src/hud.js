@@ -37,9 +37,7 @@ export function hud(canvas, s) {
       message(
         s[K.ONLINE] === 1 || s[K.ONLINE] === 3
           ? 'PLAYER DOWN'
-          : '+' +
-              s[K.SHOT_SCORE] +
-              (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
+          : '+' + s[K.SHOT_SCORE] + (s[s[K.TARGET] + 4] === K.SOLDIER ? '   SOLDIER DOWN' : '   DRONE DOWN'),
       )
   }
   function draw(dt, camera, yaw, touch, names, free, episode, route, kit) {
@@ -239,17 +237,64 @@ export function hud(canvas, s) {
       )
       text(title, mid, 67, Math.min(23, width / Math.max(11, title.length * 0.5)), white, 'center')
       const area = Math.max(0, Math.min(3, Math.floor((K.LONG_Z - s[K.PZ]) / 60)))
-      const district = episode.site ? episode.chapter : regions[episode.map][area]
+      const district =
+        episode.dispatch && goal?.[3] === episode.chapter && title.startsWith(episode.chapter.toUpperCase())
+          ? episode.district
+          : episode.site
+            ? episode.chapter
+            : regions[episode.map][area]
       rect(mid - width / 2, 85, width, 24, dark)
       text(
         pad(episode.stage + 1) + '/' + K.STAGES + ' · ' + district.toUpperCase(),
         mid,
         102,
-        14,
+        Math.min(14, width / (0.63 * (district.length + 9))),
         tint,
         'center',
         'Plex',
       )
+      // Radio reports appear on entering a new district. Clear them as
+      // soon as the player starts shooting or aiming. Pause retains the text.
+      if (
+        episode.dispatch &&
+        episode.stage % 6 === 0 &&
+        s[K.ELAPSED] < 9 &&
+        !s[K.TRIGGER] &&
+        !s[K.ADS] &&
+        !s[K.ALARM] &&
+        index === 0
+      ) {
+        const ww = Math.min(480, w - 40),
+          fs = w < 620 ? 17 : 18
+        c.font = '700 ' + fs + 'px Barlow'
+        const lines = ['']
+        for (const word of episode.dispatch.split(' ')) {
+          const phrase = (lines.at(-1) + ' ' + word).trim()
+          if (c.measureText(phrase).width > ww - 28) lines.push(word)
+          else lines[lines.length - 1] = phrase
+        }
+        const top = h - 116 - lines.length * 21
+        rect(x - ww / 2, top - 23, ww, lines.length * 21 + 55, dark)
+        text(
+          'ACT 0' + (episode.act + 1) + '  /  ' + episode.district.toUpperCase(),
+          x,
+          top - 5,
+          14,
+          gold,
+          'center',
+          'Plex',
+        )
+        lines.forEach((line, i) => text(line, x, top + 16 + 21 * i, fs, white, 'center'))
+        text(
+          episode.report.toUpperCase(),
+          x,
+          top + 18 + lines.length * 21,
+          Math.min(14, ww / (episode.report.length * 0.64)),
+          tint,
+          'center',
+          'Plex',
+        )
+      }
       let risk = 0
       for (let i = 0; i < 4; i++) {
         const b = K.CAMERAS + i * K.CAMERA_SIZE
@@ -464,15 +509,7 @@ export function hud(canvas, s) {
     text(weapon.name, w - 224, base - 31, 24)
     text(weapon.mode, w - 224, base - 13, 12, '#c4cbd0', 'left', 'Plex')
     text(pad(ammo), w - 110, base - 14, 47, ammo <= 5 ? gold : white, 'right')
-    text(
-      '/ ' + (weapon.stock ? pad(s[weapon.stock], 3) : '∞'),
-      w - 99,
-      base - 17,
-      17,
-      white,
-      'left',
-      'Plex',
-    )
+    text('/ ' + (weapon.stock ? pad(s[weapon.stock], 3) : '∞'), w - 99, base - 17, 17, white, 'left', 'Plex')
     c.shadowColor = '#000'
     c.shadowBlur = 3
     if (s[K.GUN] === 4 && s[K.ADS] && !s[K.RELOAD]) {
@@ -565,14 +602,7 @@ export function hud(canvas, s) {
           if (s[K.SPRINT]) text('SPRINT', u, v - r - 9, 16, '#7cf4e3', 'center')
         } else {
           const font = Math.max(10, Math.min(19, b.r * 0.42)) / R
-          text(
-            action === 'KIT' && charge ? charge + 's' : action,
-            u,
-            v + font * 0.34,
-            font,
-            white,
-            'center',
-          )
+          text(action === 'KIT' && charge ? charge + 's' : action, u, v + font * 0.34, font, white, 'center')
         }
       }
     }

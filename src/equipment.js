@@ -88,13 +88,13 @@ export function equipment(scene, s, { group, box, cyl, mesh, flat, label, decal,
     if (kind === K.FUSE || (kind === K.BRANCH && s[K.CHOICE_ID] === 1)) show(valve)
     if (kind === K.SCOPE) show(beacon)
     if (kind === K.LOAD_CASE || kind === K.TAKE) show(parcel)
-    if (s[K.SITE] === 1 && kind === K.DELIVER && !s[K.CARRIER]) show(parcel, s[K.CASE_X], s[K.CASE_Z])
+    if (kind === K.DELIVER && !s[K.CARRIER]) show(parcel, s[K.CASE_X], s[K.CASE_Z])
     if (kind === K.DUAL || kind === K.CHOICE) {
       if (!s[K.PAD_A]) show(pad)
       if (!s[K.PAD_B]) show(office, s[m + 4], s[m + 5])
     }
     if (kind === K.PLANT || (kind === K.WITHDRAW && !exploded)) show(bomb)
     if (s[K.SITE] === 6)
-      show(tram, 31.5, 85 - (kind === K.ESCORT ? s[K.TASK_VALUE] : kind === K.TEAM_UP ? 165 : 0))
+      show(tram, 31.5, 85 - (kind === K.ESCORT ? s[K.TASK_VALUE] : s[K.TASK_INDEX] > 1 ? 165 : 0))
   }
 }

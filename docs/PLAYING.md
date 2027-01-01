@@ -12,11 +12,11 @@ Your selection is saved locally when storage is available. All five weapons stay
 
 Start with **Dead Air → First Contact**. Each of the nine series has five episodes. Complete them in order to unlock the next series. Check marks carry forward from earlier versions. If a series gained new episodes, finish those to reopen later series. A friend can invite you to a later episode and you keep credit for it. Your own earlier requirements still apply when you start or host a game.
 
-Choose your weapon under **Map & weapons**, then select your difficulty and field kit in the briefing. Choose **Start episode**. Select **Route** beside the difficulty selector to preview all 18 stops in your episode. The highlighted card is the current stage. Each stop has three to five objectives. Some end as soon as you finish the assignment. Others need the squad together. Each new stage starts with fresh health and ammunition. There is no minimum play time.
+Choose your weapon under **Map & weapons**, then select your difficulty and field kit in the briefing. Choose **Start episode**. Select **Route** beside the difficulty selector to preview all 18 stops in your episode. The highlighted card is the current stage. Each stop has four objectives. Some end as soon as you finish the assignment. Others need the squad together. Each new stage starts with fresh health and ammunition. There is no minimum play time.
 
 ### Save and resume
 
-An existing v2.1 checkpoint resumes on its original stage so your position stays valid. Complete that stage to enter the new route. A new episode uses the redesigned stages immediately.
+An existing v2.1 or v2.2 checkpoint resumes on its original stage so your position stays valid. Complete that stage to enter the new route. A new episode uses the redesigned stages immediately.
 
 - **Solo** — Press **P**, **Esc** or **II**, select **Save game** and wait for **Game saved ✓**. Return to **Campaign** and select **Continue game**. Select the same episode if you have multiple saves. After a defeat, **Load checkpoint** returns you to the last save.
 - **Autosaves** — Solo play saves at stage changes, after objectives and roughly every 30 seconds of play. When health falls below 35, routine saves preserve the previous checkpoint if one exists. Leaving through the pause menu also attempts a save. Save manually before closing a mobile browser.
@@ -33,34 +33,29 @@ An existing v2.1 checkpoint resumes on its original stage so your position stays
 
 ### Follow the route
 
-Each stage has four districts. Watch the mission name and stage number beneath the objective. Follow turquoise arrows around obstacles, into buildings and up the stairs for **↑ 2F**. Stay within three meters of a terminal for a hold or scan. Scans work even after someone collects the supply. Some objectives require destroying a marked camera or command drone, or eliminating a specific officer. You can avoid other guards. At the final gate, get within 1.6 meters of the marker to extract.
+Each episode has three acts, each set in a different district. A radio report introduces the story on stages 1, 7 and 13. Pause to reread the report. Each stage covers four blocks. Follow turquoise arrows into buildings and up stairs marked **↑ 2F**. Stand within the marker until the progress bar advances. At the final gate, gather within 1.6 meters to extract.
 
 ### Stage guide
 
-The route starts with **Border crossing** and ends with **Final approach**. The middle missions appear in a different order for each episode. The table describes the main challenge at each location. Check **Route** for your exact objectives. Mission types and scenery are shared across episodes.
+Find the task named at the top of each card in **Route**. The four orders beneath it show how to accomplish it. **First Contact** opens with a call from Ada. Stand at the recorder without shooting for five seconds, collect the pass, shoot the marked camera, then climb the stairs and check the records.
 
-| Stage | What to do |
+| Order | How to complete it |
 | --- | --- |
-| Border crossing | Follow the distress lead, collect a transit pass and shoot the yellow X until the side entrance opens. Board the shuttle together for three seconds. |
-| Listening post | Hold ADS on each glowing beacon until it registers. A clear sightline is required. Transmit the bearings upstairs. |
-| Split signal | Choose pad A outside or B in the office. A leads to a red fuse you can shoot. B leads upstairs. Avoid firing during the line tap. |
-| Black tide | Trigger the ship horn at the port. Nearby guards converge on the sound. Survive their response. |
-| The flashover | Shoot the pressure valve, reach the charge site and plant the device. Everyone needs to move at least 18 meters away to detonate it. |
-| Silent market | Crouch at the marked point, stay quiet and break camera sight. Active alarms interrupt stealth progress. |
-| Night express | Use ADS on the marked courier before taking them down. If they fall early, the mission can still advance. |
-| Twin locks | Activate A in the street and B inside the office. A plate stays active for 17 seconds. Sprint between them solo or split up with a teammate. |
-| Hollow timber | Hunt the three marked patrol members, then track the scout leader. The marker follows the current target. |
-| Lifeline tram | Stay within nine meters of the rescue tram as it travels 165 meters along the tracks. It stops when everyone moves away. |
-| Overdrive | Charge the coil and restore both connections before the shared clock expires. Missing the window returns you to the coil. |
-| Spillway | Prime the pump, race to the valve and keep soldiers six meters away from the outlet. A timeout resets the pump sequence. |
-| Radio blackout | Destroy all four cameras. Jamming buys time, but each camera must be physically disabled. |
-| Redoubt | Clear the marked defenders on both floors. Plant a charge and withdraw to a safe distance. |
-| Bell tower | Secure the bell, then defend the upstairs sanctuary. Progress drains if everyone leaves. |
-| Mirror field | Shoot the numbered switches in the order on the HUD. A wrong number resets the sequence. Single shots work best. |
-| Bonded freight | Retrieve the case and take it to customs. The carrier moves more slowly. Recover a dropped case at its last position. |
-| Final approach | Return to your home region, complete the episode-specific finale below and extract together. |
+| Sight a beacon or mark a person | Aim down sights within 48 m and keep the target in clear view. |
+| Shoot a sequence | Hit the three numbered switches in HUD order. A wrong hit resets the sequence. |
+| Link pads | Touch the street and ground-floor office pads within 17 seconds. A teammate can stand on the other pad. |
+| Choose a route | The street pad leads to a fuse shot. The office pad leads to a search upstairs. |
+| Hide or crouch | Stop shooting and wait for the alarm to end. Crouch when prompted. |
+| Carry a case | Move the case to the delivery point. The carrier moves more slowly. Recover the case where it fell if the carrier goes down. |
+| Escort | Stay within nine meters of the tram to move it along the track. |
+| Plant a charge | Stay at the site to arm it, then get everyone at least 18 meters away. |
+| Defend or secure | Stay upstairs to hold the room or keep soldiers out of the marked six-meter perimeter. |
+| Race or link circuits | Reach the next point before the clock expires. Missing the deadline resets the sequence. |
+| Blackout | Destroy every camera. A jammer only buys time. |
 
-![A selection of the campaign environments](../assets/stages.webp)
+**District conditions** affect all six stages in an act. Fog limits guard and camera range. Machinery masks gunshots while echoes carry them farther. During lockdown cameras spot you faster, and during an outage each camera periodically goes dark for seven seconds. Red alert extends the area that responds to a camera alarm. Overwatch extends the sight range of upstairs guards. Field support halves kit recharge times.
+
+**Enemy movement** changes on new starts. Guards may make a short false peek, fire two to four rounds, change cover or sidestep in the open. A wounded soldier may back off. Wait for a clear shot, then move before the search party reaches the last reported position.
 
 ### Reconnaissance and equipment
 
@@ -76,63 +71,67 @@ Use **G** on desktop or **KIT** on your phone. Move and resize **Field kit** in 
 
 Each stage has four scanning cameras. Crouch to slow detection, break sight to let the warning subside, jam a camera temporarily or shoot the housing to disable it. The first full alarm per camera calls two extra soldiers. Nearby guards can investigate subsequent alarms. The 28–36 soldiers already present patrol, scan for movement, investigate gunshots and search the last reported position. They can lose contact. Move after firing to draw the search away from your destination.
 
+These are the base ranges before district conditions apply.
+
 | Difficulty | Soldier sight at standing height | Gunshot hearing | Camera range |
 | --- | --- | --- | --- |
 | Recruit | 19 m | 19 m | 18 m |
 | Standard | 25 m | 26 m | 23 m |
 | Veteran | 31 m | 33 m | 28 m |
 
-### Episode finales
+### Episode routes
 
-The table lists **stage 18**. Earlier stages have separate routes and objectives.
+Each row follows the story from the first radio call to extraction. Select **Route** in the game for the full list of objectives.
 
-| Series and location | Episode | Finale objectives |
-| --- | --- | --- |
-| Dead Air · Relay Station | 01 First Contact | Get access key · Bldg 03 · 3s → Patch uplink · Node 02 · 3s → Link relay · Bldg 02 · 4s → Extract at gate 02 |
-|  | 02 Power Cycle | Trace power · Node 01 · 3s → Patch uplink · Node 02 · 3s → Restart grid · Bldg 01 ↑ 2F · 5s → Extract at gate 04 |
-|  | 03 Trace Route | Intercept call · Node 03 · 3s → Patch uplink · Node 02 · 3s → Trace source · Bldg 04 ↑ 2F · 6s → Extract at gate 01 |
-|  | 04 Crossed Wires | Find tap · Node 04 · 3s → Patch uplink · Node 02 · 3s → Cut relay · Bldg 01 ↑ 2F · 8s → Extract at gate 01 |
-|  | 05 Signal Fire | Destroy the command drone → Patch uplink · Node 02 · 3s → Send all clear · Bldg 04 ↑ 2F · 9s → Extract at gate 03 |
-| Dust Trail · Sunfall Ruins | 01 Dead Drop | Enter building 03 → Trace convoy · Node 02 · 3s → Collect cipher · Bldg 02 · 6s → Extract at gate 02 |
-|  | 02 Ambush | Find courier · Node 02 · 3s → Trace convoy · Node 04 · 3s → Recover radio · Bldg 04 ↑ 2F · 5s → Extract at gate 03 |
-|  | 03 Cipher Run | Decode files · Bldg 01 ↑ 2F · 6s → Trace convoy · Node 02 · 3s → Send data · Node 04 · 3s → Extract at gate 03 |
-|  | 04 Empty Bazaar | Check safe · Bldg 04 ↑ 2F · 7s → Trace convoy · Node 04 · 3s → Tag carrier · Node 02 · 3s → Extract at gate 02 |
-|  | 05 Caravan | Identify van · Node 01 · 3s → Trace convoy · Node 02 · 3s → Stop convoy · Bldg 03 ↑ 2F · 9s → Extract at gate 04 |
-| Whiteout · Frost Array | 01 Cold Front | Check sensors · Node 02 · 3s → Thaw valve · Node 04 · 3s → Restore heat · Bldg 03 · 5s → Extract at gate 04 |
-|  | 02 Chain Reaction | Cut power · Bldg 02 · 4s → Cut backup · Bldg 04 · 4s → Shut array · Bldg 01 ↑ 2F · 5s → Extract at gate 01 |
-|  | 03 Final Signal | Destroy the command drone → Thaw valve · Node 02 · 3s → Erase records · Bldg 03 ↑ 2F · 5s → Extract at gate 03 |
-|  | 04 Ice Station | Read log · Bldg 01 ↑ 2F · 8s → Thaw valve · Node 02 · 3s → Warm beacon · Node 03 · 3s → Extract at gate 01 |
-|  | 05 Northern Lights | Destroy the command drone → Thaw valve · Node 02 · 3s → Reset uplink · Bldg 02 ↑ 2F · 9s → Extract at gate 03 |
-| Black Tide · Helix Port | 01 Customs Check | Scan cargo · Node 01 · 3s → Read seal · Node 02 · 3s → Copy manifest · Bldg 01 · 4s → Extract at gate 01 |
-|  | 02 Blind Channel | Enter building 04 → Read seal · Node 04 · 3s → Tag shipment · Node 02 · 3s → Extract at gate 03 |
-|  | 03 Ship to Shore | Board crane · Bldg 04 ↑ 2F · 5s → Track vessel · Node 03 · 3s → Signal ship · Node 04 · 3s → Extract at gate 02 |
-|  | 04 Last Ferry | Find terminal · Node 01 · 3s → Read seal · Node 02 · 3s → Lower ramp · Bldg 02 ↑ 2F · 6s → Extract at gate 04 |
-|  | 05 Deep Water | Cut moorings · Bldg 04 ↑ 2F · 8s → Read seal · Node 04 · 3s → Mark cargo · Node 02 · 3s → Extract at gate 03 |
-| Flashpoint · Ember Works | 01 Red Shift | Enter building 02 → Cut fuel · Node 02 · 3s → Start coolant · Bldg 03 · 5s → Extract at gate 03 |
-|  | 02 Heat Sink | Open valve · Node 04 · 3s → Cut fuel · Node 02 · 3s → Seal tank · Node 03 · 3s → Extract at gate 01 |
-|  | 03 Pressure Drop | Read gauge · Node 02 · 3s → Cut fuel · Node 04 · 3s → Vent steam · Bldg 03 ↑ 2F · 6s → Extract at gate 02 |
-|  | 04 Meltdown | Destroy the command drone → Cut fuel · Node 04 · 3s → Trip breaker · Node 02 · 5s → Extract at gate 04 |
-|  | 05 Cold Steel | Test coolant · Node 02 · 3s → Cut fuel · Node 04 · 3s → Lock furnace · Bldg 03 ↑ 2F · 8s → Extract at gate 01 |
-| Wild Signal · Canopy Lab | 01 Lost Patrol | Enter building 03 → Check tracks · Node 02 · 3s → Find tracks · Node 01 · 3s → Extract at gate 02 |
-|  | 02 Fern Crossing | Find recorder · Bldg 01 ↑ 2F · 4s → Check tracks · Node 02 · 3s → Test signal · Node 03 · 3s → Extract at gate 04 |
-|  | 03 Silent Grove | Mark trail · Node 04 · 3s → Enter building 04 → Recover tape · Bldg 02 ↑ 2F · 5s → Extract at gate 02 |
-|  | 04 Field Notes | Copy logs · Bldg 01 ↑ 2F · 5s → Send logs · Node 02 · 3s → Hide trail · Node 01 · 3s → Extract at gate 03 |
-|  | 05 Last Canopy | Collect samples · Bldg 03 ↑ 2F · 8s → Check tracks · Node 02 · 3s → Find pilot · Node 01 · 3s → Extract at gate 02 |
-| Night Run · Meridian Line | 01 Turnstile | Find pass · Node 01 · 3s → Divert rail · Node 02 · 3s → Unlock gates · Bldg 02 · 4s → Extract at gate 02 |
-|  | 02 Blue Express | Read board · Node 02 · 3s → Divert rail · Node 04 · 3s → Route train · Bldg 04 ↑ 2F · 5s → Extract at gate 01 |
-|  | 03 Switchyard | Enter building 01 → Reset points · Node 04 · 3s → Open tunnel · Bldg 03 ↑ 2F · 5s → Extract at gate 03 |
-|  | 04 Midnight Local | Start train · Bldg 02 ↑ 2F · 5s → Divert rail · Node 02 · 3s → Clear track · Node 03 · 5s → Extract at gate 03 |
-|  | 05 End of Service | Clear platform · Node 04 · 3s → Divert rail · Node 02 · 3s → Launch train · Bldg 02 ↑ 2F · 9s → Extract at gate 01 |
-| Thin Air · Summit Ridge | 01 Base Camp | Locate crew · Node 02 · 3s → Align dish · Node 04 · 3s → Warm radio · Bldg 03 · 4s → Extract at gate 01 |
-|  | 02 Echo Test | Enter building 02 → Aim west dish · Node 04 · 3s → Aim east dish · Node 03 · 3s → Extract at gate 01 |
-|  | 03 Icebreaker | Tune radio · Bldg 01 ↑ 2F · 5s → Align dish · Node 04 · 3s → Fix antenna · Node 02 · 3s → Extract at gate 04 |
-|  | 04 Zenith | Destroy the command drone → Align dish · Node 02 · 3s → Send distress · Bldg 03 ↑ 2F · 6s → Extract at gate 02 |
-|  | 05 Summit Rescue | Destroy the command drone → Align dish · Node 02 · 3s → Call airlift · Bldg 03 ↑ 2F · 8s → Extract at gate 04 |
-| Aftermath · Red Mesa | 01 Gatekeepers | Find seal · Node 02 · 3s → Open passage · Node 04 · 3s → Open gate · Bldg 03 · 5s → Extract at gate 03 |
-|  | 02 Carved Path | Read tablet · Node 01 · 3s → Read glyph · Node 04 · 3s → Decode map · Node 03 · 3s → Extract at gate 04 |
-|  | 03 Buried Code | Get code · Bldg 02 ↑ 2F · 6s → Open passage · Node 04 · 3s → Find vault · Node 02 · 3s → Extract at gate 01 |
-|  | 04 End of Line | Destroy the command drone → Set cipher · Node 03 · 5s → Seal vault · Bldg 01 ↑ 2F · 6s → Extract at gate 03 |
-|  | 05 Daybreak | Confirm seal · Node 01 · 3s → Open passage · Node 02 · 3s → End broadcast · Bldg 04 ↑ 2F · 10s → Extract at gate 02 |
+| Series | Episode | Districts | Final assignment |
+| --- | --- | --- | --- |
+| Dead Air | First Contact | Relay Ward → East Loop → Mercy Hill | Put Ada on air |
+| Dead Air | Power Cycle | Turbine Mile → Lantern Estate → Millrace | Sync the second unit |
+| Dead Air | Trace Route | Meridian Arcade → Cable Landing → Clay Terrace | Send her statement |
+| Dead Air | Crossed Wires | Glass Quarter → Underline → Wire Fort | Rig the rogue relay |
+| Dead Air | Signal Fire | Ash Steps → Firebreak → Beacon Square | Sound the all clear |
+| Dust Trail | Dead Drop | Potter Row → Salt Basin → Fig Court | Report the exchange |
+| Dust Trail | Ambush | Jackal Bend → Cistern Lane → Quarry Exit | Stop the pursuit |
+| Dust Trail | Cipher Run | School Steps → Print District → News Arcade | Send the coded bulletin |
+| Dust Trail | Empty Bazaar | Saffron Walk → Reed Flats → Mule Wharf | Free the mooring clamps |
+| Dust Trail | Caravan | Ox Pass → Dry River → Toll Barracks | Shoot the convoy starter |
+| Whiteout | Cold Front | Frostline → Drift Hollow → Mercury Post | Send the true reading |
+| Whiteout | Chain Reaction | Boiler Reach → Dynamo Camp → Ice Cascade | Shut the array down |
+| Whiteout | Final Signal | Cirrus Ridge → Hangar Nine → Scrapyard | Purge the flight log |
+| Whiteout | Ice Station | Borehole Six → Glass Lake → Weather Annex | Warm the new beacon |
+| Whiteout | Northern Lights | Violet Pass → Polar Runway → Embassy Row | Send the fleet home |
+| Black Tide | Customs Check | Pier Eleven → Ledger Street → Compass Quay | File the manifest |
+| Black Tide | Blind Channel | Lantern Shoal → Mangrove Cut → Fog Basin | Deliver the transponder |
+| Black Tide | Ship to Shore | Derrick Bank → Iron Slip → Pilot Steps | Flash the safe passage |
+| Black Tide | Last Ferry | Ticket Row → Jetty Town → Gull Terminal | Lower the car ramp |
+| Black Tide | Deep Water | Anchor Grave → Naval Store → Seabed Works | Bring the recorder home |
+| Flashpoint | Red Shift | Cinder Row → Union Court → Slag Hill | Escort the six workers |
+| Flashpoint | Heat Sink | Cedar Springs → Copper Baths → Salt Works | Seal the split tank |
+| Flashpoint | Pressure Drop | Manifold Park → Bathhouse Line → Chimney Court | Vent the steam |
+| Flashpoint | Meltdown | Casting Floor → Arsenal Annex → Crucible | Shoot the restart relay |
+| Flashpoint | Cold Steel | Rolling Gate → Shipbreak Row → Silent Mill | Lock the furnace doors |
+| Wild Signal | Lost Patrol | Moss Landing → Orchid Farm → Heron Bend | Escort the lost patrol |
+| Wild Signal | Fern Crossing | Green Ford → River Depot → Fern Island | Test the return signal |
+| Wild Signal | Silent Grove | Hush Wood → Needle Shelf → Birdsong Camp | Leave the grove unseen |
+| Wild Signal | Field Notes | Ranger School → Museum Mile → Orchid Hide | Send the final correction |
+| Wild Signal | Last Canopy | Parrot Ridge → Cloud Garden → Rescue Strip | Clear the airlift |
+| Night Run | Turnstile | Mosaic Station → Civic Offices → Turnback Loop | Free the exit gates |
+| Night Run | Blue Express | Indigo Mile → Ocean Viaduct → Aquarium Park | Escort the express |
+| Night Run | Switchyard | Freight Spine → Ammunition Spur → Subway Mouth | Rig the tunnel debris |
+| Night Run | Midnight Local | Lantern Line → Old Terminus → Clock Plaza | Clear the platform office |
+| Night Run | End of Service | Civic Shelter → Coal Junction → Departure Hall | Launch the final train |
+| Thin Air | Base Camp | Snow Bell → Weather Fence → Larch Rest | Warm the spare radio |
+| Thin Air | Echo Test | Echo Wall → Lower Gorge → East Rim | Aim the east dish |
+| Thin Air | Icebreaker | Glacier Shed → Needle Crown → Mirror Bowl | Sound the homing bell |
+| Thin Air | Zenith | Crown Trail → Sky Battery → Highest Point | Transmit the distress |
+| Thin Air | Summit Rescue | Silver Shelf → Airlift Camp → Eagle Saddle | Call the final airlift |
+| Aftermath | Gatekeepers | Lion Gate → Bell Village → Ochre Arch | Open the stone gate |
+| Aftermath | Carved Path | Sundial Court → Hidden Oasis → Chalk Gallery | Decode the route map |
+| Aftermath | Buried Code | Sun Well → Glass Foundry → Dust Library | Locate the vault beacon |
+| Aftermath | End of Line | Terminal Canyon → Bastion Zero → Copper Vault | Seal the vault |
+| Aftermath | Daybreak | Dawn Rim → First Avenue → Mercy Square | End the broadcast |
+
+![District previews in campaign order](../assets/districts.webp)
 
 ## Online rooms
 
@@ -165,18 +164,6 @@ Invite links grant access to anyone who has them. Direct connections can reveal 
 ## Maps and buildings
 
 Campaign areas measure 72 × 240 meters. Your route depends on the assignment and can double back, branch or end inside a building. Look for the four numbered buildings with open doors, stairs and second-floor windows. Additional houses and towers are exterior scenery. Survival and competitive maps measure 60 × 60 meters and retain their single-story interiors.
-
-| Location | Districts in order |
-| --- | --- |
-| Relay Station | Civic Square → Old Exchange → Broadcast Row → Riverfront |
-| Sunfall Ruins | Olive Grove → Market Steps → Bell Court → Village Gate |
-| Frost Array | North Gate → Barracks → Radar Station → Flight Line |
-| Helix Port | Breakwater → Customs → Container Quay → Ferry Dock |
-| Ember Works | Tank Farm → Furnaces → Pump House → Rail Depot |
-| Canopy Lab | Trailhead → Rainforest → Field Camp → Clearing |
-| Meridian Line | East Arcade → Midtown → Station Plaza → West Terminal |
-| Summit Ridge | Pine Pass → Ski Village → Observatory → Summit Camp |
-| Red Mesa | Red Wash → Old Town → Temple Ruins → Vault Road |
 
 In Survival, to reach an interior quickly, start on **Sunfall Ruins** and hold **S** for about two seconds. You’ll back into building 03 facing the courtyard.
 

@@ -1,0 +1,26 @@
+namespace arena;
+
+// Lower world resolution on sustained load. Ignore scene creation and
+// background gaps. Require three good windows to earn a step back up.
+// The HUD and the 60 Hz simulation stay independent of resolution.
+priv fn frame_budget(mut s: [f64]) {
+    if s[FRAME_SCALE] == 0.0 { s[FRAME_SCALE] = 1.0 }
+    let dt = s[FRAME_TIME]
+    if dt <= 0.0 || dt > 0.12 { return }
+    s[FRAME_SUM] += smaller(dt,0.06)
+    s[FRAME_COUNT] += 1.0
+    if s[FRAME_SUM] < 1.25 { return }
+    let average = s[FRAME_SUM]/s[FRAME_COUNT]
+    if average > 0.022 {
+        s[FRAME_SCALE] = larger(0.7,s[FRAME_SCALE]-0.1)
+        s[HEADROOM] = 0.0
+    } else if average < 0.0178 {
+        s[HEADROOM] += 1.0
+        if s[HEADROOM] >= 3.0 {
+            s[FRAME_SCALE] = smaller(1.0,s[FRAME_SCALE]+0.05)
+            s[HEADROOM] = 0.0
+        }
+    } else { s[HEADROOM] = 0.0 }
+    s[FRAME_COUNT] = 0.0
+    s[FRAME_SUM] = 0.0
+}

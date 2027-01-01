@@ -3,12 +3,13 @@ namespace arena;
 priv fn deploy_guard(mut s: [f64], slot: u64) {
     let a = ENEMIES+slot*STRIDE
     let p = POSTS+slot*POST_SIZE
+    initiative(mut s,slot)
     s[a] = s[p]
     s[a+1] = 1.53+s[p+15]
     s[a+2] = s[p+1]
     s[a+3] = 72.0
     s[a+4] = SOLDIER
-    s[a+5] = 0.12*(slot%5).to_f64()
+    s[a+5] = roll(mut s,slot)*0.51
     s[a+6] = 0.35
     s[a+8] = 72.0
     s[LOOK+slot*3+1] = 1.0
@@ -45,9 +46,10 @@ priv fn report(mut s: [f64], slot: u64, x: f64, z: f64, duration: f64) {
 }
 
 priv fn gunshot(mut s: [f64]) {
+    let reach = if s[CONDITION] == 2.0 { 16.0 } else if s[CONDITION] == 6.0 { 39.0 } else { 26.0 }
     for i in 0..SLOTS {
         let a = ENEMIES+i*STRIDE
-        if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[PX],s[PZ]) < 26.0+s[LEVEL]*7.0 {
+        if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[PX],s[PZ]) < reach+s[LEVEL]*7.0 {
             report(mut s,i,s[PX],s[PZ],7.0+s[LEVEL]*2.0)
         }
     }
@@ -67,6 +69,12 @@ priv fn surveillance(mut s: [f64]) {
         if s[b+2] <= 0.0 { continue }
         s[b+6] = tick(s[b+6])
         s[b+9] = tick(s[b+9])
+        // Stagger power loss along the line. Reuse the camera blackout
+        // clock so the warning lights and the jammer agree on every client.
+        if s[CONDITION] == 4.0 && s[b+9] == 0.0 && (s[ELAPSED].to_u64()+i*4)%16 == 0 {
+            s[b+9] = 7.0
+            s[b+3] = 0.0
+        }
         if s[b+9] > 0.0 { continue }
         let pan = sweep(s[ELAPSED]*0.55+i.to_f64())*1.04
         s[b+4] = pan
@@ -77,12 +85,12 @@ priv fn surveillance(mut s: [f64]) {
             let dx = s[q+PX]-s[b]
             let dz = s[q+PZ]-s[b+1]
             let d = larger(0.01,(dx*dx+dz*dz).sqrt())
-            if d > 23.0+s[LEVEL]*5.0 || (dx*pan+dz) < d*(1.0+pan*pan).sqrt()*(0.77-s[LEVEL]*0.08) { continue }
+            if d > (if s[CONDITION] == 1.0 { 15.0 } else { 23.0 })+s[LEVEL]*5.0 || (dx*pan+dz) < d*(1.0+pan*pan).sqrt()*(0.77-s[LEVEL]*0.08) { continue }
             if obstruction(s,s[b],3.58,s[b+1],dx,s[q+EYE]-3.58,dz) < 1.0 { continue }
             spotted = true
             s[b+7] = s[q+PX]
             s[b+8] = s[q+PZ]
-            s[b+3] = smaller(1.0,s[b+3]+DT*(0.85+s[LEVEL]*0.36)*(1.0-s[q+LOWER]*0.43))
+            s[b+3] = smaller(1.0,s[b+3]+DT*(0.85+s[LEVEL]*0.36)*(if s[CONDITION] == 3.0 { 1.55 } else { 1.0 })*(1.0-s[q+LOWER]*0.43))
             break
         }
         if !spotted { s[b+3] = larger(0.0,s[b+3]-DT*0.68) }
@@ -100,7 +108,7 @@ priv fn surveillance(mut s: [f64]) {
         }
         for j in 0..SLOTS {
             let a = ENEMIES+j*STRIDE
-            if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[b],s[b+1]) < 29.0 {
+            if s[a+3] > 0.0 && s[a+4] == SOLDIER && dist(s[a],s[a+2],s[b],s[b+1]) < (if s[CONDITION] == 7.0 { 53.0 } else { 29.0 }) {
                 report(mut s,j,s[b+7],s[b+8],13.0)
             }
         }
@@ -129,7 +137,13 @@ priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
     let d = larger(0.001,(dx*dx+dz*dz).sqrt())
     let alert = s[p+5] > 0.0
     let high = s[p+15] > 0.0
-    let sees = (s[PZ]<111.0 || alert) && d < 25.0+s[LEVEL]*6.0-s[LOWER]*5.0 && (alert || d<5.0 || dx*s[look]+dz*s[look+1] > d*(0.34-s[LEVEL]*0.2)) && sight(s,s[a],s[a+1],s[a+2])
+    let visibility = if s[CONDITION] == 1.0 { 17.0 } else if s[CONDITION] == 8.0 && high { 39.0 } else { 25.0 }
+    if high {
+        let lower = if s[a+5] > 0.42 && s[t+BURST] == 0.0 { 1.0 } else { 0.0 }
+        s[t+DUCK] += clamp(lower-s[t+DUCK],DT*4.8)
+        s[a+1] = s[p+15]+1.53-0.76*s[t+DUCK]
+    }
+    let sees = (s[PZ]<111.0 || alert) && d < visibility+s[LEVEL]*6.0-s[LOWER]*5.0 && (alert || d<5.0 || dx*s[look]+dz*s[look+1] > d*(0.34-s[LEVEL]*0.2)) && sight(s,s[a],s[a+1],s[a+2])
     s[t+VISIBLE] = if sees { 1.0 } else { 0.0 }
     s[p+5] = tick(s[p+5])
     s[p+9] = if sees { smaller(1.0,s[p+9]+DT*(2.8+s[LEVEL]*1.3)) } else { larger(0.0,s[p+9]-DT*1.4) }
@@ -148,12 +162,12 @@ priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
         s[look+1] = dz/d
         if high {
             if s[a+5] == 0.0 {
-                if s[t+BURST] == 0.0 { s[t+BURST] = 3.0 }
+                if s[t+BURST] == 0.0 { s[t+BURST] = next_burst(mut s,slot,d) }
                 let error = (s[t+BURST]-2.0)*0.034
                 launch(mut s,a,dx+error*dz,s[EYE]-s[a+1]-0.12,dz-error*dx)
                 s[t+BURST] -= 1.0
                 s[t+TRACER] = 0.085
-                s[a+5] = if s[t+BURST] == 0.0 { 1.95-s[LEVEL]*0.44 } else { 0.16 }
+                s[a+5] = if s[t+BURST] == 0.0 { 1.35+roll(mut s,slot)*1.24-s[LEVEL]*0.35 } else { 0.16 }
             }
             return false
         }
@@ -174,10 +188,10 @@ priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
         let tx = s[p+6]
         let tz = s[p+7]
         if s[p+5] < 4.0 {
-            let offset = if slot%2 == 0 { -3.0 } else { 3.0 }
+            let offset = s[mind(slot)+2]
             if clear_path(s,tx,tz,tx+offset,tz) { tx = clamp(tx+offset,LONG_X-0.5) }
         }
-        investigate(mut s,a,t,p,tx,tz,3.6+s[LEVEL]*0.42)
+        investigate(mut s,a,t,p,tx,tz,3.05+s[mind(slot)+1]*1.18+s[LEVEL]*0.42)
     } else if s[p+4] == 2.0 {
         if dist(x,z,s[p],s[p+1]) < 1.25 {
             s[p+4] = 1.0
@@ -185,9 +199,9 @@ priv fn watch(mut s: [f64], a: u64, slot: u64, t: u64) -> bool {
         } else { investigate(mut s,a,t,p,s[p],s[p+1],2.6) }
     } else if s[a+5] == 0.0 && (s[p]!=s[p+2] || s[p+1]!=s[p+3]) {
         let target = if s[p+4] > 0.0 { p+2 } else { p }
-        if advance(mut s,a,t,s[target],s[target+1],1.35+0.13*(slot%4).to_f64()) {
+        if advance(mut s,a,t,s[target],s[target+1],1.16+0.85*s[mind(slot)+1]) {
             s[p+4] = 1.0-s[p+4]
-            s[a+5] = 1.1+(slot%3).to_f64()*0.35
+            s[a+5] = 0.45+roll(mut s,slot)*2.2
         }
     }
     let scan = sweep(s[ELAPSED]*(if alert { 1.6 } else { 0.72 })+slot.to_f64())

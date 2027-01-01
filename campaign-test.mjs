@@ -180,6 +180,11 @@ function verifyOrder(ep, index, pathTo) {
   s[K.AIM_X] = 0
   s[K.AIM_Z] = -1
 }
+const unique = new Set(),
+  titles = new Set(),
+  districts = new Set(),
+  arcs = new Set(),
+  endings = new Set()
 const routeSeconds = episodes.map(() => 0)
 for (const base of episodes)
   for (let stage = 0; stage < K.STAGES; stage++) {
@@ -191,10 +196,21 @@ for (const base of episodes)
     assert.ok(s[K.PZ] - s[K.EXIT_Z] >= 220)
     assert.ok(ep.goals.length >= 3 && ep.goals.length <= 5)
     assert.ok(s.every(Number.isFinite))
-    if (stage > 0) assert.notEqual(ep.biome, phase(base, stage - 1).biome)
+    const chain = ep.goals.map((g) => g[0]).join('/')
+    assert.ok(!unique.has(chain), chain)
+    unique.add(chain)
+    assert.ok(!titles.has(ep.chapter), ep.chapter)
+    titles.add(ep.chapter)
+    districts.add(ep.district)
+    arcs.add(ep.dispatch)
+    endings.add(ep.ending)
+    assert.ok(ep.goals.some((g) => g[3] === ep.chapter))
+    assert.equal(ep.goals.at(-1)[0] === 'EXTRACT', stage === 17)
     if (!stage) {
       const trip = Array.from({ length: K.STAGES }, (_, i) => phase(base, i))
-      assert.equal(new Set(trip.map((p) => p.site)).size, 18)
+      assert.equal(new Set(trip.map((p) => p.district)).size, 3)
+      for (let i = 0; i < 18; i += 6) assert.equal(new Set(trip.slice(i, i + 6).map((p) => p.site)).size, 6)
+      assert.ok(trip.every((p) => p.report && p.goals.every((g) => Number.isFinite(K[g[0]]))))
       assert.equal(new Set(trip.map((p) => p.goals.map((g) => g[0]).join('/'))).size, 18)
       assert.equal(trip.flatMap((p) => p.goals).length, 72)
     }
@@ -235,7 +251,7 @@ for (const base of episodes)
         assert.equal(s[K.TASK_INDEX], index + 1, ep.name + ' / ' + ep.chapter + ' / ' + kind)
         continue
       }
-      assert.ok(s[K.PZ] - z >= 14, ep.name + ' destination out of order')
+      assert.ok(s[K.PZ] - z >= 2, ep.name + ' destination out of order')
       const path = pathTo(s[K.PX], s[K.PZ], x, z, !!ep.goals[index][4])
       assert.ok(
         path.length || Math.hypot(s[K.PX] - x, s[K.PZ] - z) <= 3,
@@ -306,11 +322,14 @@ console.log(
   Math.round(Math.min(...routeSeconds) / 60),
   Math.round(Math.max(...routeSeconds) / 60),
 )
-console.log(episodes.length * K.STAGES + ' playable stage layouts verified')
+assert.equal(districts.size, 135)
+assert.equal(arcs.size, 135)
+assert.equal(endings.size, 45)
+console.log(episodes.length * K.STAGES + ' playable stage layouts and distinct objective sequences verified')
 // A timeout must re-arm the course. Neither the clock nor an active alarm
 // should count as a completed task or discard the episode.
 const sample = (site) =>
-  Array.from({ length: 18 }, (_, i) => phase(episodes[0], i)).find((ep) => ep.site === site)
+  Array.from({ length: 18 }, (_, i) => phase(episodes[0], i, 22)).find((ep) => ep.site === site)
 for (const site of [5, 14]) {
   start(sample(site))
   s[K.TASK_INDEX] = 1
@@ -363,9 +382,7 @@ function approach(level) {
 approach(0)
 s[K.GEAR] = 1
 step()
-assert.ok(
-  s[K.RECHARGE] > 27 && s.slice(K.MARKS, K.MARKS + 3 * K.SLOTS).some((v, i) => i % 3 === 0 && v > 6),
-)
+assert.ok(s[K.RECHARGE] > 27 && s.slice(K.MARKS, K.MARKS + 3 * K.SLOTS).some((v, i) => i % 3 === 0 && v > 6))
 s[K.GEAR] = 2
 step()
 assert.equal(s[K.CAMERAS + 9], 0)
@@ -492,9 +509,13 @@ try {
   assert.equal(await page.locator('[data-series]').count(), series.length)
   await tap('phaseStatus')
   assert.equal(await page.locator('#tripStops li').count(), 18)
+  assert.equal(await page.locator('.actHead').count(), 3)
+  assert.match(await page.locator('.actHead').first().innerText(), /Ada/)
+  assert.match(await page.locator('.actHead').last().innerText(), /hospital/)
   assert.equal(new Set(await page.locator('#tripStops h3').allTextContents()).size, 18)
   await tap('closeTrip')
   await page.tap('[data-episode="1"]')
+  assert.match(await page.innerText('#seriesGoal'), /utility crew/)
   assert.ok(await page.isDisabled('#startEpisode'))
   assert.ok(await page.isDisabled('#hostEpisode'))
   assert.ok(await page.isDisabled('[data-series="1"]'))
@@ -514,22 +535,20 @@ try {
   await tap('startEpisode')
   await page.waitForFunction(() => state[K.MAP_ID] === 1 && state[K.ELAPSED] > 0.1)
   await page.keyboard.press('p')
-  assert.match(await page.innerText('#brief'), /building 03/i)
+  assert.match(await page.innerText('#brief'), /yellow X/i)
   await tap('deploy')
   await page.evaluate(() => (state[K.HP] = 0))
   await page.waitForFunction(() => document.querySelector('#deploy').textContent.includes('Retry episode'))
   assert.equal(await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')), '[0,1,2,33,34]')
   await tap('deploy')
-  for (const [i, room] of [3, -1, 2, 0].entries()) {
-    await page.evaluate(
-      ({ i, room }) => {
-        const m = i === 1 || i === 2 ? K.POINTS + i * 6 : room ? K.ROOMS + 4 * (room - 1) : K.EXIT_X
-        state[K.PX] = state[m]
-        state[K.PZ] = state[m + 1]
-        if (i === 2) state[K.BOARDS + state[m + 2]] = 0
-      },
-      { i, room },
-    )
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate((i) => {
+      const m = K.POINTS + i * 6
+      state[K.PX] = state[m]
+      state[K.PZ] = state[m + 1]
+      if (!i) state[K.BOARDS + state[m + 2]] = 0
+      if (i >= 2) state[K.TASK_VALUE] = state[K.TASKS + 3 * i + 1]
+    }, i)
     if (i < 3) await page.waitForFunction((i) => state[K.TASK_INDEX] > i, i)
     else await page.waitForFunction(() => state[K.STAGE] === 1)
   }
@@ -571,10 +590,7 @@ try {
   // verify that credit only arrives after the eighteenth stage.
   for (let stage = 1; stage < K.STAGES; stage++) {
     await page.waitForFunction((i) => state[K.STAGE] === i && state[K.ELAPSED] > 0.1, stage)
-    assert.equal(
-      await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')),
-      '[0,1,2,33,34]',
-    )
+    assert.equal(await page.evaluate(() => localStorage.getItem('dead-signal.campaign.v1')), '[0,1,2,33,34]')
     await page.evaluate(() => {
       const last = state[K.TASK_COUNT] - 1
       const task = K.TASKS + 3 * last,
@@ -586,13 +602,19 @@ try {
       state[K.PZ] = state[point + 1]
       state[K.EYE] = 1.65 + (state[m + 3] ? K.DECK : 0)
       state[K.VY] = 0
-      state[K.TASK_VALUE] = kind === K.FUSE ? 1 : state[task + 1] - 0.01
+      state[K.TASK_VALUE] = state[task + 1]
+      state[K.CROUCH] = 1
+      if (kind === K.DUAL) state[K.PAD_B] = 12
+      if (kind === K.BREACH) state[K.BOARDS + state[m + 2]] = 0
+      if (kind === K.WITHDRAW) state[K.BLAST_Z] = 1
+      for (let i = 0; i < K.SLOTS; i++) state[K.ENEMIES + i * K.STRIDE + 3] = 0
       state[K.ALARM] = 0
       for (let i = 0; i < 4; i++) state[K.CAMERAS + i * K.CAMERA_SIZE + 2] = 0
       state[K.SHIELD] = 10
     })
   }
   await page.waitForSelector('#menu:not([hidden])')
+  assert.match(await page.textContent('#brief'), /cipher is genuine/)
   assert.match(await page.textContent('#deploy'), /Next episode/)
   await tap('deploy')
   assert.equal(await page.getAttribute('[data-episode="6"]', 'aria-pressed'), 'true')

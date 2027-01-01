@@ -141,7 +141,8 @@ let hidden = false,
 let rounds = 0,
   previousFlash = 0,
   initialPost = 0
-for (let i = 0; i < 500; i++) {
+// A guard can now wait out a volley or fake a peek before relocating.
+for (let i = 0; i < 750; i++) {
   step()
   const t = firstPlan
   if (!initialPost) initialPost = s[t + K.LAST_POST]
@@ -372,9 +373,7 @@ for (let map = 0; map < 3; map++) {
     const p = host + id * K.PLAYER_SIZE
     for (let i = 0; i < K.BOXES; i++) {
       const b = K.COVER + i * 5
-      assert.ok(
-        Math.abs(s[p] - s[b]) >= s[b + 2] + 0.38 || Math.abs(s[p + 1] - s[b + 1]) >= s[b + 3] + 0.38,
-      )
+      assert.ok(Math.abs(s[p] - s[b]) >= s[b + 2] + 0.38 || Math.abs(s[p + 1] - s[b + 1]) >= s[b + 3] + 0.38)
     }
   }
 }
@@ -559,3 +558,58 @@ for (const mode of [1, 3]) {
   noAssist('avatar behind cover')
 }
 console.log('Touch sight probe, multiplayer host and guest guidance, cover and target exclusions passed.')
+
+// Different runs must vary, but replaying a seed must reproduce the exact
+// sequence. Verify cover choices, shot cadence and feints across runs.
+function encounter(seed) {
+  s.fill(0)
+  s[K.AI_SEED] = seed
+  s[K.AIM_Z] = -1
+  step(1)
+  const shots = [],
+    posts = []
+  let feints = 0,
+    prev = 0
+  for (let i = 0; i < 840; i++) {
+    s[K.HP] = 100
+    step()
+    const t = firstPlan
+    if (s[t + K.PHASE] === 6) feints++
+    const cover = s[t + K.LAST_POST]
+    if (cover && posts.at(-1) !== cover) posts.push(cover)
+    if (s[t + K.TRACER] > prev) {
+      shots.push(i)
+      assert.equal(s[t + K.VISIBLE], 1)
+      assert.equal(s[t + K.DUCK], 0)
+    }
+    prev = s[t + K.TRACER]
+    for (let j = 0; j < K.BOXES; j++) {
+      const b = K.COVER + 5 * j
+      assert.ok(
+        Math.abs(s[first] - s[b]) > s[b + 2] + 0.28 || Math.abs(s[first + 2] - s[b + 1]) > s[b + 3] + 0.28,
+      )
+    }
+  }
+  return { shots, posts, feints }
+}
+const samples = Array.from({ length: 12 }, (_, i) => encounter(78937 * (i + 1)))
+assert.deepEqual(encounter(78937), samples[0])
+assert.ok(new Set(samples.map((e) => e.shots.join())).size >= 10)
+assert.ok(new Set(samples.map((e) => e.posts.join())).size >= 2)
+assert.ok(samples.some((e) => e.feints > 0))
+assert.ok(samples.every((e) => e.shots.length > 0))
+const saved = s.slice(0, K.FRAME_TIME)
+function frames(dt, n) {
+  for (let i = 0; i < n; i++) {
+    s[K.FRAME_TIME] = dt
+    step(4)
+  }
+}
+frames(1 / 60, 160)
+assert.equal(s[K.FRAME_SCALE], 1)
+frames(1 / 28, 300)
+assert.equal(s[K.FRAME_SCALE], 0.7)
+frames(1 / 60, 1800)
+assert.equal(s[K.FRAME_SCALE], 1)
+assert.deepEqual(s.slice(0, K.FRAME_TIME), saved)
+console.log('Seeded enemy tactics, legal movement, timed bursts and isolated render scaling passed.')

@@ -1,3 +1,4 @@
+import { identity, skyline } from './district-art.js'
 import { landmark, tracks, spans } from './landmarks.js'
 import * as T from 'three'
 import { road, kinds, regions } from './world.js'
@@ -27,7 +28,8 @@ export function corridor(g, s, api, accent) {
   const asphalt = floor.clone()
   asphalt.color.set(id === 2 || id === 7 ? 0x909ca6 : id === 1 || id === 8 ? 0x9a8164 : 0x46494b)
   const paintwork = [0x575e47, 0x786a50, 0x465866, 0x9b5337].map((color) => paint(color))
-  const signs = regions[id]
+  const design = identity(s[K.ROUTE])
+  const signs = design ? [design.district, ...regions[id].slice(1)] : regions[id]
   const serial = label('DS  708', '#1b2021', '#ede5c8', 128)
   const chevron = label('› › › ›', '#171a1c', '#ffc245', 190)
   function truck(o, coat) {
@@ -263,7 +265,7 @@ export function corridor(g, s, api, accent) {
   const paths = road(id, s[K.ROUTE], site)
   const roadbed = asphalt.clone()
   if (natural) roadbed.color.set(id === 7 ? 0xbbc8cc : 0x916f4e)
-  const width = natural ? 4.6 : id === 6 ? 12 : 8
+  const width = (natural ? 4.6 : id === 6 ? 12 : 8) * (design ? [1, 0.8, 1.16, 0.95, 1.32][design.ep % 5] : 1)
   for (let i = 1; i < paths.length; i++) {
     const [x, z] = paths[i - 1],
       [u, v] = paths[i],
@@ -284,16 +286,7 @@ export function corridor(g, s, api, accent) {
         if (id === 6 || id === 0) {
           box(street, concrete, side * (width / 2 + 1.1), 0.016, 0, 2.15, 0.03, len)
           for (let j = -3; j <= 3; j++)
-            box(
-              street,
-              stripe,
-              side * width * 0.24,
-              0.022,
-              j * 0.84 + len * 0.29,
-              width * 0.43,
-              0.009,
-              0.48,
-            )
+            box(street, stripe, side * width * 0.24, 0.022, j * 0.84 + len * 0.29, width * 0.43, 0.009, 0.48)
         }
       }
     }
@@ -317,7 +310,9 @@ export function corridor(g, s, api, accent) {
       coat = paintwork[(j + id) % 4]
     const sector = Math.floor((j - 56) / 35)
     if (type === 'landmark') {
-      landmark(o, site, sector, h, api, { dark, steel, yellow, glass, lamp, lit, coat, red, stripe, slate })
+      const materials = { dark, steel, yellow, glass, lamp, lit, coat, red, stripe, slate }
+      if (design && (sector === 0 || sector === 3)) skyline(o, design, h, api, materials)
+      else landmark(o, site, sector, h, api, materials)
       continue
     }
     if (type === 'tree' || type === 'pine') {

@@ -447,6 +447,10 @@ priv fn projectiles(mut s: [f64]) {
 
 @export("step")
 pub fn step(mut s: [f64], init: f64) {
+    if init == 4.0 {
+        frame_budget(mut s)
+        return
+    }
     if init == 3.0 {
         touch_sight(mut s)
         return
@@ -460,7 +464,10 @@ pub fn step(mut s: [f64], init: f64) {
     let online = s[ONLINE] > 0.0
     if init > 0.0 {
         reset(mut s)
-        if s[TASK_COUNT] > 0.0 { guard_sites(mut s) }
+        if s[TASK_COUNT] > 0.0 {
+            place_orders(mut s)
+            guard_sites(mut s)
+        }
         if online {
             for i in 0..MAX_PLAYERS {
                 if s[player(i)+ACTIVE] > 0.0 {

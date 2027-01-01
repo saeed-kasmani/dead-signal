@@ -54,7 +54,7 @@ function rod(g, m, a, b, r) {
   return o
 }
 // Combine the fixed geometry by material to reduce WebGL submissions.
-function batch(g) {
+function batch(g, spatial = false) {
   const bins = new Map()
   g.updateWorldMatrix(true, true)
   const inv = g.matrixWorld.clone().invert()
@@ -68,13 +68,28 @@ function batch(g) {
     list.push(obj.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, obj.matrixWorld)))
   })
   g.clear()
-  bins.forEach((list, m) => {
+  function combine(list, m) {
     const hasFlat = list.some((part) => !part.index)
     const merged = mergeGeometries(
       hasFlat ? list.map((part) => (part.index ? part.toNonIndexed() : part)) : list,
     )
     mesh(g, merged, m, 0, 0, 0)
     list.forEach((geo) => geo.dispose())
+  }
+  bins.forEach((list, m) => {
+    // Chunk only the costly materials. Small decals still benefit from
+    // a single call. Separate blocks let view and shadow frusta cull them.
+    if (!spatial || list.reduce((n, geo) => n + (geo.index ?? geo.attributes.position).count, 0) < 12000) {
+      combine(list, m)
+      return
+    }
+    const blocks = [[], [], [], []]
+    for (const geo of list) {
+      geo.computeBoundingBox()
+      const b = geo.boundingBox
+      blocks[Math.min(3, Math.max(0, Math.floor((b.min.z + b.max.z + 240) / 120)))].push(geo)
+    }
+    for (const block of blocks) if (block.length) combine(block, m)
   })
 }
 function texture(w, h, paint) {
@@ -443,11 +458,12 @@ function drone(scene, type) {
   return { g, eye, rotors, type }
 }
 export function createScene(canvas, s) {
+  const mobile = matchMedia('(pointer:coarse)').matches
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !mobile,
     alpha: false,
-    powerPreference: 'high-performance',
+    powerPreference: 'default',
   })
   renderer.autoClear = false
   renderer.toneMapping = T.NeutralToneMapping
@@ -466,9 +482,7 @@ export function createScene(canvas, s) {
   const sun = new T.DirectionalLight(0xffeada, 2.31)
   sun.position.set(-15, 19, -16)
   sun.castShadow = true
-  const shadowSize = matchMedia('(pointer:coarse)').matches
-    ? 2048
-    : Math.min(4096, renderer.capabilities.maxTextureSize)
+  const shadowSize = Math.min(mobile ? 1024 : 2048, renderer.capabilities.maxTextureSize)
   sun.shadow.mapSize.set(shadowSize, shadowSize)
   Object.assign(sun.shadow.camera, { left: -43, right: 43, top: 40, bottom: -40, near: 0.3, far: 136 })
   sun.shadow.camera.updateProjectionMatrix()
@@ -584,7 +598,20 @@ export function createScene(canvas, s) {
     scene.backgroundIntensity = [0.84, 0.28, 0.93, 0.09, 0.59, 1.25][map - 3]
     scene.backgroundRotation.y = route * 1.57 + 0.8
   }
-  if (campaign) lighting(scene, sun, hemi, s[K.SITE])
+  if (campaign) {
+    lighting(scene, sun, hemi, s[K.SITE])
+    const mood = s[K.CONDITION]
+    if (mood) {
+      const tint = new T.Color(
+        [0, 0xb5c8d2, 0xf2a76b, 0x696598, 0x536a8c, 0x84dacd, 0x91a6d2, 0xe75f4a, 0xffd991][mood],
+      )
+      scene.fog.color.lerp(tint, 0.43)
+      hemi.color.lerp(tint, 0.26)
+      sun.color.lerp(tint, 0.31)
+      scene.backgroundIntensity *= [1, 0.78, 0.94, 0.67, 0.42, 1.08, 0.89, 0.76, 1.15][mood]
+      if (mood === 1) scene.fog.density = Math.max(0.036, scene.fog.density * 1.9)
+    }
+  }
   scene.traverse((o) => {
     if (o.isPoints || (o.isLineSegments && o.material.transparent)) shelter(o, s)
   })
@@ -596,8 +623,8 @@ export function createScene(canvas, s) {
   overlay.add(handsFill)
   const key = new T.DirectionalLight(0xffefda, 2.2)
   key.position.set(-4, 4, -3)
-  key.castShadow = !matchMedia('(pointer:coarse)').matches
-  key.shadow.mapSize.set(1024, 1024)
+  key.castShadow = !mobile
+  key.shadow.mapSize.set(512, 512)
   Object.assign(key.shadow.camera, {
     left: -0.97,
     right: 0.97,
@@ -642,9 +669,12 @@ export function createScene(canvas, s) {
     wasAir = false,
     switching = 0,
     gun = s[K.GUN]
+  let resolution = 1
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1920 / innerWidth))
-    renderer.setSize(innerWidth, innerHeight, false)
+    resolution = s[K.FRAME_SCALE] || 1
+    const cap = mobile ? 660000 : 1920 * 1080
+    const ratio = Math.min(devicePixelRatio, mobile ? 1.3 : 1.5, Math.sqrt(cap / (innerWidth * innerHeight)))
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio * resolution)
     lens.aspect = camera.aspect = innerWidth / innerHeight
     lens.fov = lens.aspect < 1 ? 79 : 62
     lens.updateProjectionMatrix()
@@ -676,6 +706,42 @@ export function createScene(canvas, s) {
   }
   const cameras = campaign ? security(scene, s, { group, box, cyl, flat, glow }) : null
   let guide, routeInfo
+  for (const light of [key, sun, buildings.roofLight]) light.shadow.autoUpdate = false
+  let lastWorld = -1,
+    lastGun = -1,
+    lastRoom = -1,
+    roomY = -1,
+    roomX = Infinity,
+    lastDoors = -1
+  function updateShadows(now, swapped) {
+    const room = buildings.roofLight
+    const doors = s[K.BOARDS] + s[K.BOARDS + 1] + s[K.BOARDS + 2] + s[K.BOARDS + 3]
+    const refresh = now < lastWorld || doors !== lastDoors
+    if (refresh || now - lastWorld + 1e-6 >= 1 / (mobile ? 15 : 20)) {
+      sun.shadow.needsUpdate = true
+      lastWorld = now
+    }
+    // Three still draws shadow casters for a zero-intensity spot light
+    // unless its shadow map is explicitly cached.
+    if (
+      !room.shadow.map ||
+      (room.intensity > 0 &&
+        (refresh ||
+          room.position.x !== roomX ||
+          room.position.y !== roomY ||
+          now - lastRoom + 1e-6 >= 1 / (mobile ? 15 : 30)))
+    ) {
+      room.shadow.needsUpdate = true
+      roomX = room.position.x
+      roomY = room.position.y
+      lastRoom = now
+    }
+    if (key.castShadow && (swapped || refresh || now - lastGun + 1e-6 >= 1 / 30)) {
+      key.shadow.needsUpdate = true
+      lastGun = now
+    }
+    lastDoors = doors
+  }
   function draw(dt, yaw, pitch, cfg) {
     if (s[K.TASK_COUNT] && !cfg.preview)
       guide ??= trail(scene, s, { box, group, flat, decal, label, glow, cyl, mesh, burst, vec })
@@ -885,6 +951,8 @@ export function createScene(canvas, s) {
     blast.position.copy(camera.position).addScaledVector(camera.getWorldDirection(vec()), 0.28)
     blast.intensity = recoil * (interior * 10 + 3) * (gun === 3 ? 1.6 : 1)
     age += dt
+    if (Math.abs(resolution - (s[K.FRAME_SCALE] || 1)) > 0.001) resize()
+    updateShadows(time, swapped)
     renderer.clear()
     renderer.render(scene, camera)
     renderer.clearDepth()

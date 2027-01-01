@@ -1,3 +1,4 @@
+// Version 2.2 compatibility for the active stage of existing saves.
 // A stop names its physical district (1–4), not the order in which we visit it.
 // The two route variants put intervening tasks on different flanks of the site.
 const stop = (kind, district, action, amount = 1, upstairs = false) => [
@@ -321,32 +322,12 @@ export function operation(ep, stage) {
   return { ...ep, stage, biome, site, stock, chapter, goals }
 }
 
-// Shared world references used by the host, guests, the HUD and route planner.
-export function placeOrders(s, K, ep) {
-  if (!ep.site || ep.site === 18) return
-  ep.goals.forEach(([kind, , d, , high], i) => {
-    if (kind === 'BOARD') {
-      s.set([s[K.EXIT_X], s[K.EXIT_Z]], K.POINTS + i * 6)
-      return
-    }
-    const c = K.CAMERAS + (d - 1) * K.CAMERA_SIZE
-    const b = K.ROOMS + s[c + 11] * 4,
-      n = K.SUPPLY + s[c + 10] * 3
-    const home = ['ROOF', 'BREACH', 'SWEEP', 'DELIVER', 'SNEAK', 'DEFEND'].includes(kind)
-    const m = home ? b : n
-    const x = kind === 'BREACH' ? 8.5 : 0
-    s.set([s[m] + x, s[m + 1], s[c + 11], Number(!!high), s[b], s[b + 1]], K.POINTS + i * 6)
-  })
-  const codes = [123, 132, 213, 231, 312, 321]
-  s[K.CODE] = codes[(ep.saveId + ep.stage) % 6]
-}
 export function instruction(goal, s, K) {
   const [kind, amount, , label] = goal
   const value = s[K.TASK_VALUE]
   if (kind === 'KEYPAD') return 'Shoot ' + String(s[K.CODE]).slice(Math.floor(value)).split('').join(' → ')
   if (kind === 'ESCORT') return 'Stay within 9 m · ' + Math.ceil(amount - value) + ' m'
-  if (kind === 'BRANCH')
-    return s[K.CHOICE_ID] === 1 ? 'Street lead · Shoot fuse' : 'Office lead · Search 2F'
+  if (kind === 'BRANCH') return s[K.CHOICE_ID] === 1 ? 'Street lead · Shoot fuse' : 'Office lead · Search 2F'
   if (kind === 'CHOICE') return 'Choose A outside or B inside'
   if (kind === 'DUAL')
     return (
@@ -364,5 +345,10 @@ export function instruction(goal, s, K) {
   if (kind === 'BOARD') return 'Board shuttle · ' + Math.ceil(amount - value) + 's'
   if (['SNEAK', 'GHOST'].includes(kind) && s[K.ALARM])
     return 'Break sight · wait ' + Math.ceil(s[K.ALARM]) + 's'
-  return label + (amount > 1 ? ' · ' + Math.ceil(amount - value) + 's' : '')
+  return (
+    label +
+    (goal[4] ? ' ↑ 2F' : '') +
+    (goal[5] ? ' · ' + goal[5] : '') +
+    (amount > 1 ? ' · ' + Math.ceil(amount - value) + 's' : '')
+  )
 }

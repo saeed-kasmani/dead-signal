@@ -107,7 +107,18 @@ export function road(map, index, site = 0) {
             : site % 4 === 3
               ? 12
               : 0
-      points[i][0] = Math.round(Math.max(-width, Math.min(width, x * 0.61 + bend)))
+      const profile = Math.floor((index - 1000) / 18) % 5
+      const center =
+        index < 1000
+          ? x * 0.61 + bend
+          : [
+              x * 0.75 + bend * 0.6,
+              Math.sin(i * 1.55 + site) * 19,
+              x * 0.29 + bend * 0.32,
+              (i % 2 ? 15 : -15) + bend * 0.36,
+              x * 0.4 + Math.sin(i * 0.95 + site) * 13,
+            ][profile]
+      points[i][0] = Math.round(Math.max(-width, Math.min(width, center)))
     }
   }
   return points
@@ -212,7 +223,8 @@ export function prepareWorld(s, K, ep) {
     if (site) {
       const heights = [0, 6, 2.8, 5, 12, 7, 9, 4, 6, 5, 9, 6, 12, 6, 8, 10, 7, 5, 10]
       // Reserve a collision footprint for each site's signature structures.
-      for (const ox of [7, -7, 16, -16, 24, -24, 0]) {
+      const sign = index >= 1000 && index % 2 ? -1 : 1
+      for (const ox of [7 * sign, -7 * sign, 16, -16, 24, -24, 0]) {
         const landmarkZ = z + (i === 0 ? -16 : 17)
         if (!open(ox, landmarkZ, 3, 2.5, 0.45)) continue
         add(0, 'landmark', ox, landmarkZ, 3, 2.5, heights[site])
